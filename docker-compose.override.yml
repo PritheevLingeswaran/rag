@@ -1,0 +1,13 @@
+# This computer only: `docker compose` reads this file by itself.
+# Every port listens on 127.0.0.1, so other devices cannot connect.
+# A server uses docker-compose.prod.yml instead of this file.
+services:
+  backend:
+    ports: ["127.0.0.1:8080:8080"]
+  mcp-server:
+    # 8000 is used by the "rag" project
+    ports: ["127.0.0.1:8001:8000"]
+  frontend:
+    ports: ["127.0.0.1:5174:8080"]
+  grafana:
+    ports: ["127.0.0.1:3001:3000"]

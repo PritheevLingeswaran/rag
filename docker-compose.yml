@@ -1,0 +1,190 @@
+# smart-rag, full stack.
+#
+#   sh ops/init-env.sh        once: creates .env and its passwords
+#   docker compose up -d      this computer (docker-compose.override.yml adds the localhost ports)
+#
+# On a server with a domain name: see docs/PRODUCTION.md and docker-compose.prod.yml.
+# Nothing here publishes a port; the two files above decide what is reachable.
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  postgres:
+    <<: *common
+    image: postgres:15.20-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing in .env - run ops/init-env.sh}
+      POSTGRES_DB: nexusrag
+    volumes:
+      - nexusrag_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  chromadb:
+    <<: *common
+    # Has no login of its own: keep it off every network but this one.
+    image: chromadb/chroma@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
+    volumes:
+      # ChromaDB 1.x stores its data in /data, not /chroma/chroma
+      - nexusrag_chroma_data:/data
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=FALSE
+
+  backend:
+    <<: *common
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      chromadb:
+        condition: service_started
+    env_file: .env
+    environment:
+      # Override for Docker internal networking
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@postgres:5432/nexusrag
+      CHROMA_HOST: chromadb
+      CHROMA_PORT: 8000
+      NEXUSRAG_BACKUP_STATUS_FILE: /backup-status/last_success
+    volumes:
+      - nexusrag_uploads:/app/backend/uploads
+      - nexusrag_data:/app/backend/data
+      # AI models, downloaded at first use and kept across updates
+      - nexusrag_models:/models
+      - nexusrag_backup_status:/backup-status:ro
+    cap_drop: [ALL]
+    mem_limit: ${BACKEND_MEMORY:-6g}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    # Needed on Linux so Ollama (on host) is reachable at host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  mcp-server:
+    <<: *common
+    build:
+      context: ./mcp-server
+      dockerfile: Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      API_BASE_URL: http://backend:8080/api/v1
+      TRANSPORT: http
+      # multi-user backend: a personal API token (nrg_...) of the user the MCP clients act as
+      NEXUSRAG_API_TOKEN: ${NEXUSRAG_MCP_API_TOKEN:-}
+      # shared secret MCP clients must send as "Authorization: Bearer ..."
+      MCP_HTTP_TOKEN: ${MCP_HTTP_TOKEN:?missing in .env - run ops/init-env.sh}
+      PORT: "8000"
+    cap_drop: [ALL]
+    mem_limit: 256m
+
+  frontend:
+    <<: *common
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    cap_drop: [ALL]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # One backup a day, kept BACKUP_KEEP_DAYS days. Restore: docs/PRODUCTION.md
+  backup:
+    <<: *common
+    build: ./ops/backup
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: nexusrag
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - nexusrag_uploads:/src/uploads
+      - nexusrag_data:/src/data
+      - nexusrag_chroma_data:/src/chroma
+      - nexusrag_backup_status:/status
+      - ${BACKUP_DIR:-./backups}:/backups
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "sh", "/backup.sh", "check"]
+      interval: 5m
+      timeout: 10s
+      start_period: 5m
+
+  # Charts and alerts. On when .env has COMPOSE_PROFILES=monitoring
+  prometheus:
+    <<: *common
+    image: prom/prometheus:v3.17.0
+    profiles: [monitoring]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ./ops/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - nexusrag_prometheus:/prometheus
+    cap_drop: [ALL]
+    mem_limit: 256m
+
+  grafana:
+    <<: *common
+    image: grafana/grafana:13.4.1
+    profiles: [monitoring]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/smart-rag.json
+      # Alert e-mails: fill these in .env (docs/PRODUCTION.md)
+      ALERT_EMAIL: ${ALERT_EMAIL:-nobody@example.invalid}
+      GF_SMTP_ENABLED: ${SMTP_ENABLED:-false}
+      GF_SMTP_HOST: ${SMTP_HOST:-}
+      GF_SMTP_USER: ${SMTP_USER:-}
+      GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${SMTP_USER:-smart-rag@example.invalid}
+      GF_SMTP_FROM_NAME: smart-rag
+    volumes:
+      - ./ops/monitoring/grafana:/etc/grafana/provisioning:ro
+      - nexusrag_grafana:/var/lib/grafana
+    cap_drop: [ALL]
+    mem_limit: 768m
+
+volumes:
+  nexusrag_postgres_data:
+  nexusrag_chroma_data:
+  nexusrag_uploads:
+  nexusrag_data:
+  nexusrag_models:
+  nexusrag_backup_status:
+  nexusrag_prometheus:
+  nexusrag_grafana:

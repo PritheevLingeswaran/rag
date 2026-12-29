@@ -1,0 +1,40 @@
+# One rule e-mails every alert that Prometheus reports (alerts.yml is the list).
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: email
+    receivers:
+      - uid: email
+        type: email
+        settings: { addresses: $ALERT_EMAIL }
+policies:
+  - orgId: 1
+    receiver: email
+    group_by: [what]
+    repeat_interval: 12h
+groups:
+  - orgId: 1
+    name: smart-rag
+    folder: smart-rag
+    interval: 1m
+    rules:
+      - uid: smartrag-firing
+        title: smart-rag needs attention
+        condition: B
+        noDataState: OK
+        execErrState: Alerting
+        for: 0s
+        annotations: { summary: "{{ $labels.what }}" }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'sum by (what) (label_join(ALERTS{alertstate="firing"}, "what", "", "alertname"))' }
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }

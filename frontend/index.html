@@ -1,141 +1,17 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ragp — ask the corpus</title>
-  <link rel="stylesheet" href="/app/style.css">
-</head>
-<body>
-  <a class="skip-link" href="#composer-input">Skip to question box</a>
-
-  <div id="shell">
-    <!-- ───────────────── sidebar ───────────────── -->
-    <aside id="sidebar" aria-label="Sessions and account">
-      <div class="side-top">
-        <span class="brand">ragp</span>
-        <button id="sidebar-close" class="icon-btn" type="button"
-                aria-label="Close sidebar">&#10005;</button>
-      </div>
-
-      <button id="new-chat" class="new-chat" type="button">
-        <span class="plus-glyph" aria-hidden="true">+</span> New question
-      </button>
-
-      <nav class="threads" aria-label="Recent questions">
-        <p class="side-label" id="threads-label" hidden>Recent</p>
-        <ul id="thread-list"></ul>
-      </nav>
-
-      <div class="side-foot">
-        <div id="account-out">
-          <a id="login-link" class="google-btn" href="/auth/google/login">
-            <svg class="g-mark" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
-              <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>
-              <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
-              <path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z"/>
-              <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.9 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
-            </svg>
-            <span>Continue with Google</span>
-          </a>
-          <p class="fine" id="auth-note" role="status"></p>
-        </div>
-
-        <div id="account-in" hidden>
-          <img id="user-avatar" alt="" width="30" height="30"
-               referrerpolicy="no-referrer">
-          <span class="acct-text">
-            <span id="user-name"></span>
-            <span id="user-email" class="fine"></span>
-          </span>
-          <button id="logout-btn" type="button">Sign out</button>
-        </div>
-      </div>
-    </aside>
-
-    <div id="scrim" hidden></div>
-
-    <!-- ───────────────── main column ───────────────── -->
-    <div id="main-col">
-      <header id="topbar">
-        <button id="sidebar-open" class="icon-btn" type="button"
-                aria-label="Open sidebar">
-          <span aria-hidden="true">&#9776;</span>
-        </button>
-        <span id="thread-title">New question</span>
-        <span id="env-chip" class="chip-env" hidden></span>
-      </header>
-
-      <main id="main">
-        <!-- Empty state: centered in the viewport, so a wide screen shows
-             an intentional opening rather than a column of void. -->
-        <section id="empty-state">
-          <div class="hero">
-            <h1>Ask the corpus</h1>
-            <p class="hero-sub">
-              Answers are built only from 30 indexed systems-design
-              documents, and every sentence is checked against the sources
-              it cites. Anything unverifiable is labelled, not hidden.
-            </p>
-            <div class="cards" id="suggestions">
-              <button type="button" class="card" data-q="how does raft elect a leader">
-                <span class="card-q">How does Raft elect a leader?</span>
-                <span class="card-tag">consensus</span>
-              </button>
-              <button type="button" class="card" data-q="what does the CAP theorem say about partitions">
-                <span class="card-q">What does CAP say about partitions?</span>
-                <span class="card-tag">distributed systems</span>
-              </button>
-              <button type="button" class="card" data-q="how does a bloom filter decide membership">
-                <span class="card-q">How does a Bloom filter decide membership?</span>
-                <span class="card-tag">data structures</span>
-              </button>
-              <button type="button" class="card" data-q="why use consistent hashing for sharding">
-                <span class="card-q">Why use consistent hashing for sharding?</span>
-                <span class="card-tag">sharding</span>
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <div id="messages" role="log" aria-live="polite"
-             aria-label="conversation" hidden></div>
-      </main>
-
-      <div id="composer-wrap">
-        <form id="composer" aria-label="ask a question">
-          <!-- Hidden until /health confirms a non-production deployment:
-               uploads are dev-only (403 in production), and an affordance
-               that can only fail is worse than no affordance. -->
-          <button id="upload-btn" type="button" class="icon-btn in-composer" hidden
-                  title="Add a document to this session (.txt, .md, .pdf)"
-                  aria-label="Add a document to this session">
-            <span aria-hidden="true">+</span>
-          </button>
-          <input id="file-input" type="file" accept=".txt,.md,.pdf" hidden>
-
-          <label class="visually-hidden" for="composer-input">Your question</label>
-          <textarea id="composer-input" name="query" rows="1" required
-                    maxlength="2000" autocomplete="off"
-                    placeholder="Ask anything about the corpus…"></textarea>
-
-          <button id="send-btn" type="submit" class="send" aria-label="Send question">
-            <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-              <path d="M10 17V4M10 4l-5 5M10 4l5 5" fill="none"
-                    stroke="currentColor" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
-        </form>
-        <p class="fine composer-hint">
-          Each question is answered independently — there is no
-          conversational memory. <span id="quota-hint"></span>
-          <a href="/privacy">Privacy</a> · <a href="/docs">API</a>
-        </p>
-      </div>
-    </div>
-  </div>
-
-  <script src="/app/app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23121212'/%3E%3Cpath d='M12 7H7v18h5M20 7h5v18h-5M12 16h8' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+    <title>smart-rag</title>
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

@@ -1,0 +1,60 @@
+# What the backend needs. Docker installs the exact versions in requirements.lock.
+# After a change here, or to update everything (in this folder, with uv installed):
+#   uv pip compile requirements.txt -o requirements.lock --torch-backend cpu --python-version 3.11 --python-platform linux [--upgrade]
+
+# DeepRAG — Knowledge Base + RAG Backend
+# ============================================
+
+# Web framework
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-multipart>=0.0.6
+
+# Database
+sqlalchemy[asyncio]>=2.0.23
+asyncpg>=0.29.0
+alembic>=1.13.3
+
+# Vector store
+chromadb>=0.4.22
+
+# Embeddings & reranking
+sentence-transformers>=2.2.2
+
+# Document parsing (Docling — default)
+docling>=2.0.0
+openpyxl>=3.1.0             # .xlsx parsing (format_converters)
+# faster-whisper>=1.0.0      # optional: audio/video transcription (needs ffmpeg)
+
+# Document parsing (Marker — alternative, better math/formula, lighter GPU)
+# Not installed by default. Install with: pip install "marker-pdf[full]>=1.10.0"
+# (Docker: docker compose build --build-arg INSTALL_MARKER=true backend)
+# Activate with: NEXUSRAG_DOCUMENT_PARSER=marker
+
+# Text processing
+langchain-text-splitters>=0.0.1
+
+# LLM providers
+google-genai>=1.0.0
+ollama>=0.4.0
+# marker-pdf pins anthropic<1; the Claude provider supports both SDK lines.
+anthropic>=0.69.0
+
+# Knowledge Graph (LightRAG)
+lightrag-hku>=1.0.0
+
+# Utilities
+python-dotenv>=1.0.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+httpx>=0.25.0
+aiofiles>=23.2.1
+# Multi-user auth: session JWTs, OIDC ID-token verification, secret encryption
+PyJWT[crypto]>=2.8.0
+cryptography>=42.0.0
+# F4: outside MCP servers (client, Streamable HTTP)
+mcp>=2.3,<3
+Pillow>=10.0.0
+
+# Monitoring (/metrics)
+prometheus-client>=0.21.0

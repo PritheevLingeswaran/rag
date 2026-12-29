@@ -1,0 +1,6 @@
+# https certificate, http -> https redirect and renewals are automatic.
+{$DOMAIN} {
+	encode
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy frontend:8080
+}

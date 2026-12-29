@@ -1,0 +1,41 @@
+# A server on the internet, with automatic https. In .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+#   DOMAIN=rag.example.com
+# Only ports 80 and 443 are open. Guide: docs/PRODUCTION.md
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env, for example rag.example.com}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./ops/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - nexusrag_caddy:/data
+    depends_on: [frontend]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  frontend:
+    volumes:
+      - ./ops/caddy/visitor-address.conf:/etc/nginx/visitor-address/caddy.conf:ro
+
+  backend:
+    environment:
+      # Refuse to start without login
+      NEXUSRAG_AUTH_MODE: required
+      NEXUSRAG_FRONTEND_URL: https://${DOMAIN}
+      CORS_ORIGINS: '["https://${DOMAIN}"]'
+
+  grafana:
+    # Not on the internet: reach it with  ssh -L 3001:localhost:3001 you@server
+    ports: ["127.0.0.1:3001:3000"]
+
+volumes:
+  nexusrag_caddy:
