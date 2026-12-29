@@ -3,7 +3,7 @@
 # ============================================================
 
 # Stage 1: Build the frontend
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 
 # Same pnpm version as CI; newer ones stop on unapproved install scripts
 RUN corepack enable && corepack prepare pnpm@10 --activate
