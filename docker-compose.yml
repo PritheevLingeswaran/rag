@@ -16,7 +16,7 @@ x-common: &common
 services:
   postgres:
     <<: *common
-    image: postgres:15.20-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing in .env - run ops/init-env.sh}

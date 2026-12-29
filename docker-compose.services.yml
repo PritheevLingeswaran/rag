@@ -3,7 +3,7 @@
 
 services:
   postgres:
-    image: postgres:15.20-alpine
+    image: postgres:19.0-alpine
     container_name: nexusrag-postgres
     environment:
       POSTGRES_USER: postgres
