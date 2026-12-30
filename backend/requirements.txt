@@ -42,6 +42,7 @@ anthropic>=0.69.0
 
 # Knowledge Graph (LightRAG)
 lightrag-hku>=1.0.0
+networkx>=3.0               # reads the graph file
 
 # Utilities
 python-dotenv>=1.0.0
