@@ -53,6 +53,8 @@ COPY backend/ .
 # into the /models volume at first start and stay there across updates.
 RUN mkdir -p data/docling data/lightrag uploads /models/tiktoken && chown -R app:app data uploads /models
 ENV HF_HOME=/models TIKTOKEN_CACHE_DIR=/models/tiktoken PYTHONDONTWRITEBYTECODE=1
+# No progress bars in the log
+ENV TQDM_DISABLE=1
 
 USER app
 
