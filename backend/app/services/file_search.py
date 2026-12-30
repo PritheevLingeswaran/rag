@@ -648,6 +648,10 @@ def _load_manifest(base: Path) -> dict:
         return {}
 
 
+def mirrored_document_ids(workspace_id: int) -> set[int]:
+    return {int(d) for d in _load_manifest(workspace_files_dir(workspace_id))}
+
+
 async def sync_document_mirror(db, workspace_id: int) -> dict[str, int]:
     """Bring ``docs/`` in line with the workspace's parsed documents.
 

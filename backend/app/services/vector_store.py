@@ -142,6 +142,17 @@ class VectorStore:
         )
         logger.info(f"Deleted chunks for document {document_id} from collection {self.collection_name}")
 
+    def delete_missing(self, existing: set[int], newest: int) -> int:
+        """Delete the chunks of documents that are not in ``existing``, up to
+        document ``newest``. Returns how many."""
+        where: dict = {"document_id": {"$lte": newest}}
+        if existing:
+            where = {"$and": [where, {"document_id": {"$nin": sorted(existing)}}]}
+        ids = self.collection.get(where=where, include=[])["ids"]
+        if ids:
+            self.collection.delete(ids=ids)
+        return len(ids)
+
     def delete_collection(self) -> None:
         """Delete the entire collection for this knowledge base."""
         client = get_chroma_client()

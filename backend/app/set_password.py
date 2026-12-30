@@ -10,7 +10,7 @@ import asyncio
 import getpass
 import sys
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.auth import hash_password, password_problem
 from app.core.database import AsyncSessionLocal, engine
@@ -19,7 +19,7 @@ from app.core.database import AsyncSessionLocal, engine
 async def set_password(email: str, password: str) -> str | None:
     """None when done, else what is wrong."""
     import app.models  # noqa: F401  (register all mappers)
-    from app.models.auth import User
+    from app.models.auth import ApiToken, User
 
     problem = password_problem(password)
     if problem:
@@ -30,6 +30,7 @@ async def set_password(email: str, password: str) -> str | None:
             return "There is no account with this e-mail"
         user.password_hash = hash_password(password)
         user.token_version += 1  # sign out other sessions
+        await db.execute(update(ApiToken).where(ApiToken.user_id == user.id).values(revoked=True))
         await db.commit()
     return None
 
@@ -47,4 +48,4 @@ if __name__ == "__main__":
     email = parser.parse_args().email
     password = getpass.getpass("New password: ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
     error = asyncio.run(_main(email, password))
-    sys.exit(error or print("Password changed. Other sessions were signed out."))
+    sys.exit(error or print("Password changed. Other sessions were signed out and API tokens cancelled."))

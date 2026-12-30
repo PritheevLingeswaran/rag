@@ -8,6 +8,7 @@ Supports both Gemini 2.5 (thinking_budget_tokens) and Gemini 3.x+
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import time
@@ -45,6 +46,51 @@ def _client(api_key: str) -> genai.Client:
         timeout=300_000,  # ms
         retry_options=types.HttpRetryOptions(attempts=4, initial_delay=1, max_delay=10),
     ))
+
+
+# The SDK retries by itself for about ten seconds. Two cases need more:
+# - A connection that drops while it waits for the answer, which it does not retry.
+#   By name: it uses httpx, httpx2 or aiohttp.
+_DROPPED = {"RemoteProtocolError", "ReadError", "WriteError", "ServerDisconnectedError", "ClientPayloadError",
+            "CutOff"}
+# - The limit of requests per minute (15 on the free plan). Google says how long to wait.
+_RETRY_IN = re.compile(r"retry in ([\d.]+)s", re.I)
+_MAX_WAIT = 65.0
+_ATTEMPTS = 3
+
+
+class CutOff(Exception):
+    """A stream that ended without a finish reason: about 3 in 100 answers
+    stopped in the middle of a sentence like this, with no other sign of it."""
+
+
+def _wait_for(e: Exception, attempt: int) -> float | None:
+    """Seconds to wait before asking again after ``e`` in the ``attempt``-th try
+    (from 1); None = give up."""
+    if attempt >= _ATTEMPTS:
+        return None
+    if type(e).__name__ in _DROPPED:
+        logger.warning("Google dropped the connection (%s); asking again", e)
+        return attempt
+    if getattr(e, "code", None) == 429 and "per day" not in str(e).lower() and (m := _RETRY_IN.search(str(e))):
+        wait = float(m[1]) + 1
+        if wait <= _MAX_WAIT:
+            logger.warning("Too many requests a minute for the Gemini plan; waiting %.0f s", wait)
+            return wait
+    return None
+
+
+def _ask(call, **kwargs):
+    attempt = 1
+    while True:
+        try:
+            return call(**kwargs)
+        except Exception as e:
+            wait = _wait_for(e, attempt)
+            if wait is None:
+                raise
+        time.sleep(wait)
+        attempt += 1
 
 
 def _to_gemini_schema(schema: dict) -> dict:
@@ -202,7 +248,8 @@ class GeminiLLMProvider(LLMProvider):
 
         try:
             started = time.monotonic()
-            response = self._client.models.generate_content(
+            response = _ask(
+                self._client.models.generate_content,
                 model=self._model,
                 contents=contents,
                 config=config,
@@ -290,16 +337,14 @@ class GeminiLLMProvider(LLMProvider):
         started = time.monotonic()
 
         try:
-            stream = await self._client.aio.models.generate_content_stream(
-                model=self._model,
-                contents=contents,
-                config=config,
-            )
-            async for chunk in stream:
+            async for chunk in self._stream(contents, config):
                 last_chunk = chunk
                 if not chunk.candidates:
                     continue
-                for part in chunk.candidates[0].content.parts:
+                stop = getattr(chunk.candidates[0], "finish_reason", None)
+                if stop and getattr(stop, "name", stop) != "STOP":
+                    logger.warning("Gemini stopped the answer early: %s", getattr(stop, "name", stop))
+                for part in (chunk.candidates[0].content and chunk.candidates[0].content.parts) or []:
                     accumulated_parts.append(part)
 
                     if getattr(part, "thought", False):
@@ -318,7 +363,7 @@ class GeminiLLMProvider(LLMProvider):
                         yield StreamChunk(type="text", text=part.text)
         except Exception as e:
             logger.error(f"Gemini streaming failed: {e}")
-            yield StreamChunk(type="error", text=str(e)[:500])
+            yield StreamChunk(type="error", text=str(e)[:1500])  # which limit was hit stands far back
             yield StreamChunk(type="text", text="")
 
         if last_chunk is not None:
@@ -330,6 +375,28 @@ class GeminiLLMProvider(LLMProvider):
             assistant_turn=types.Content(role="model", parts=accumulated_parts)
             if accumulated_parts else None,
         )
+
+    async def _stream(self, contents, config):
+        """The answer's chunks. Asks again only before the first."""
+        attempt = 1
+        while True:
+            started = finished = False
+            try:
+                async for chunk in await self._client.aio.models.generate_content_stream(
+                        model=self._model, contents=contents, config=config):
+                    started = True
+                    finished = finished or bool(getattr(chunk, "prompt_feedback", None)) or any(
+                        getattr(c, "finish_reason", None) for c in chunk.candidates or [])
+                    yield chunk
+                if not finished:
+                    raise CutOff("the answer ended before it was finished")
+                return
+            except Exception as e:
+                wait = None if started else _wait_for(e, attempt)
+                if wait is None:
+                    raise
+            await asyncio.sleep(wait)
+            attempt += 1
 
     def build_tool_turn(
         self,
@@ -402,8 +469,6 @@ class GeminiLLMProvider(LLMProvider):
 
     async def context_window(self, model: str) -> tuple[int, str] | None:
         """``input_token_limit`` from models.get, asked once per model."""
-        import asyncio
-
         if model not in _WINDOWS:
             try:
                 info = await asyncio.wait_for(self._client.aio.models.get(model=model), timeout=5)
@@ -431,17 +496,10 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
 
         for i in range(0, len(texts), self._BATCH_SIZE):
             batch = texts[i : i + self._BATCH_SIZE]
-            try:
-                result = self._client.models.embed_content(
-                    model=self._model,
-                    contents=batch,
-                )
-                for emb in result.embeddings:
-                    all_embeddings.append(emb.values)
-            except Exception as e:
-                logger.error(f"Gemini embedding failed for batch {i}: {e}")
-                for _ in batch:
-                    all_embeddings.append([0.0] * self._dimension)
+            # A failure is raised: made-up vectors would be stored and never be found
+            result = _ask(self._client.models.embed_content, model=self._model, contents=batch)
+            for emb in result.embeddings:
+                all_embeddings.append(emb.values)
 
         return np.array(all_embeddings, dtype=np.float32)
 

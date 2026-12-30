@@ -7,7 +7,7 @@ File-based storage (NetworkX graph + NanoVectorDB) — no extra Docker services.
 
 Usage:
     kg = KnowledgeGraphService(workspace_id=1)
-    await kg.ingest("markdown text from document...")
+    await kg.ingest(document_id, "markdown text from document...")
     entities = await kg.get_entities()
 
 LightRAG keeps one folder's data in process-wide memory, so a process can have
@@ -19,6 +19,7 @@ ingestion worker) wrote.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import shutil
@@ -34,6 +35,7 @@ from app.services.llm.types import LLMMessage
 
 logger = logging.getLogger(__name__)
 
+_ID = "document-"  # + id: a document's key in LightRAG
 _write_lock = asyncio.Lock()
 # graph file -> ((mtime, size), graph); graphs are only read, never changed
 _graphs: dict[str, tuple[tuple[int, int], nx.Graph]] = {}
@@ -89,9 +91,10 @@ async def _kg_llm_complete(
 
     messages.append(LLMMessage(role="user", content=prompt))
 
-    return await provider.acomplete(
-        messages, temperature=0.0, max_tokens=4096,
-    )
+    text = await provider.acomplete(messages, temperature=0.0, max_tokens=4096)
+    if not text:  # the providers log the reason; without this the graph would have a silent gap
+        raise RuntimeError("the language model gave no answer")
+    return text
 
 
 async def _kg_embed(texts: list[str]) -> np.ndarray:
@@ -136,6 +139,9 @@ class KnowledgeGraphService:
         from lightrag import LightRAG
         from lightrag.utils import wrap_embedding_func_with_attrs
         from lightrag.kg.shared_storage import initialize_pipeline_status
+
+        # it turns its own progress lines back on when it is imported
+        logging.getLogger("lightrag").setLevel(logging.WARNING)
 
         os.makedirs(self.working_dir, exist_ok=True)
 
@@ -187,11 +193,49 @@ class KnowledgeGraphService:
         )
         return rag
 
-    async def ingest(self, markdown_content: str) -> None:
+    def _records(self) -> dict:
+        try:
+            return json.loads((Path(self.working_dir) / "kv_store_doc_status.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+
+    async def document_ids(self) -> set[int]:
+        """Documents the graph was made from. Graphs made before documents had
+        an id here ("doc-<hash>") need one `python -m app.reindex`."""
+        records = await asyncio.to_thread(self._records)
+        return {int(key.removeprefix(_ID)) for key in records if key.startswith(_ID)}
+
+    async def remove_documents(self, document_ids: set[int]) -> None:
+        """Remove documents, and the facts no other document supports."""
+        async with _write_lock:
+            records = await asyncio.to_thread(self._records)
+            gone = {f"{_ID}{d}" for d in document_ids}
+            # "dup-": only a note that a text was already there
+            if all(key in gone or key.startswith("dup-") for key in records):
+                self.delete_project_data()
+                return
+            rag = await self._open()
+            try:
+                for document_id in document_ids:
+                    await self._remove(rag, document_id)
+            finally:
+                await rag.finalize_storages()
+        logger.info("Removed document(s) %s from the knowledge graph of workspace %s",
+                    sorted(document_ids), self.workspace_id)
+
+    @staticmethod
+    async def _remove(rag, document_id: int) -> None:
+        # the cache holds the text the facts were taken from
+        result = await rag.adelete_by_doc_id(f"{_ID}{document_id}", delete_llm_cache=True)
+        if result.status not in ("success", "not_found"):
+            raise RuntimeError(f"could not remove document {document_id}: {result.message}")
+
+    async def ingest(self, document_id: int, markdown_content: str) -> None:
         """
         Ingest markdown content into the knowledge graph.
         LightRAG extracts entities and relationships automatically.
         """
+        key = f"{_ID}{document_id}"
         if not markdown_content.strip():
             logger.warning(f"Empty content for workspace {self.workspace_id}, skipping KG ingest")
             return
@@ -199,7 +243,15 @@ class KnowledgeGraphService:
         async with _write_lock:
             rag = await self._open()
             try:
-                await rag.ainsert(markdown_content)
+                if await rag.doc_status.get_by_id(key):  # an earlier run
+                    await self._remove(rag, document_id)
+                await rag.ainsert(markdown_content, ids=[key])
+                # LightRAG does not raise when a document fails
+                record = await rag.doc_status.get_by_id(key)
+                if record is None:
+                    logger.info("Document %s has the same text as another one in the graph", document_id)
+                elif str(getattr(record["status"], "value", record["status"])) != "processed":
+                    raise RuntimeError(record.get("error_msg") or f"stopped as {record['status']}")
             finally:
                 await rag.finalize_storages()
         logger.info(f"KG ingested {len(markdown_content)} chars for workspace {self.workspace_id}")

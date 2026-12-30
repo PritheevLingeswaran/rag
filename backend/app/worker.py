@@ -18,6 +18,7 @@ from pathlib import Path
 
 from app.core import logs
 from app.core.database import engine
+from app.services.cleanup import remove_leftovers
 from app.services.ingestion_queue import IngestionWorker
 
 logs.setup()
@@ -27,7 +28,7 @@ logger = logging.getLogger("nexusrag.worker")
 async def main(once: bool, alive_file: Path | None = None) -> None:
     import app.models  # noqa: F401  (register all mappers)
 
-    worker = IngestionWorker(alive_file=alive_file)
+    worker = IngestionWorker(alive_file=alive_file, cleanup=remove_leftovers)
     try:
         if once:
             await worker.recover_stale()

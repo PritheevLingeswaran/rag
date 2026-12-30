@@ -623,6 +623,10 @@ def _tool_sources_text(context: str, img_parts: list[dict]) -> tuple[str, list[L
     return text, images
 
 
+# Small models drift into the language of the documents they just read
+_LANGUAGE_NOTE = "\n\n[Answer in the language of the user's question: \"{question}\"]"
+_BROKE_OFF = "\n\n*The connection to the AI model broke off here, so this answer is incomplete. Please ask again.*"
+
 _LAST_STEP_NOTE = (
     "\n\n[Note: this was the last tool step. Answer now from the information "
     "gathered so far, without calling more tools.]"
@@ -1020,6 +1024,7 @@ async def agent_chat_stream(
         max_steps = max(2, settings.NEXUSRAG_AGENT_MAX_STEPS)
 
     outside_dropped = False
+    restarted = False  # an answer that breaks off halfway is started again once
     model_error = ""  # the provider's reason when the last request failed
     declined = None  # the safety category when the last request was refused
     for iteration in range(max_steps):
@@ -1088,6 +1093,13 @@ async def agent_chat_stream(
             yield {"event": "status", "data": {"step": "tool", "detail": "Outside tools unavailable for this answer"}}
             continue
 
+        if refused and accumulated_text and not function_calls and not restarted:
+            logger.warning("The answer broke off (%s); starting it again", refused[:200])
+            restarted = True
+            accumulated_text = ""
+            yield {"event": "token_rollback", "data": {}}
+            continue
+
         if not function_calls:
             # No tool call from model — answer is in accumulated_text, done.
             break
@@ -1139,6 +1151,8 @@ async def agent_chat_stream(
                     yield ev
             if iteration == max_steps - 2 and results:
                 results[-1].text += _LAST_STEP_NOTE
+            if results:
+                results[-1].text += _LANGUAGE_NOTE.format(question=" ".join(message.split())[:120])
             messages.extend(provider.build_tool_results(assistant_turn, results))
             for r in results:
                 ctx_results.append(json.dumps(r.call.get("args") or {}, ensure_ascii=False) + r.text)
@@ -1229,6 +1243,7 @@ async def agent_chat_stream(
 
             _ctx_begin(system_prompt, None, [m["content"] for m in history[-6:]], [fallback_content],
                        len(fallback_msgs[-1].images or []))
+            earlier_error, model_error = model_error, ""
             async for chunk in provider.astream(
                 fallback_msgs,
                 temperature=0.1,
@@ -1250,6 +1265,8 @@ async def agent_chat_stream(
                 elif chunk.type == "text":
                     accumulated_text += chunk.text
                     yield {"event": "token", "data": {"text": chunk.text}}
+            if not accumulated_text:
+                model_error = model_error or earlier_error
 
     # Extract related entities from KG (best-effort)
     related_entities: list[str] = []
@@ -1292,6 +1309,10 @@ async def agent_chat_stream(
         usage_total.output_tokens, usage_total.cache_read_tokens, usage_total.latency_ms,
     )
 
+    if accumulated_text and model_error:
+        accumulated_text += _BROKE_OFF
+        yield {"event": "token", "data": {"text": _BROKE_OFF}}
+
     failure = None
     if not accumulated_text and model_error:
         failure = {"message": provider_reason(model_error),
@@ -1330,6 +1351,10 @@ def provider_reason(error: str) -> str:
     """A short, readable reason from a provider error (the SDK's text holds
     the HTTP body; its ``message`` field is what a person needs)."""
     text = (error or "").strip()
+    if "429" in text and "quota" in text.lower():
+        if "per day" in text.lower():
+            return "Today's request limit of your AI plan is used up. It starts again within a day."
+        return "The request limit of your AI plan is reached. Wait a minute and ask again."
     m = _REASON.search(text)
     if m:
         text = m.group(2)

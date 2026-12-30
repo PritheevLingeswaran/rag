@@ -302,7 +302,7 @@ class NexusRAGService:
             # KG ingest (async, non-blocking failure)
             if self.kg_service and parsed.markdown:
                 try:
-                    await self.kg_service.ingest(parsed.markdown)
+                    await self.kg_service.ingest(document_id, parsed.markdown)
                 except Exception as e:
                     logger.error(
                         f"KG ingest failed for document {document_id}, "
@@ -422,7 +422,8 @@ class NexusRAGService:
     # ------------------------------------------------------------------
 
     async def delete_document(self, document_id: int) -> None:
-        """Delete a document's data from vector store and KG."""
+        """Delete a document's search data. The worker removes it from the
+        knowledge graph (app/services/cleanup.py)."""
         self.vector_store.delete_by_document_id(document_id)
         from app.services import lexical_search
         await lexical_search.delete_document_chunks(self.db, document_id)

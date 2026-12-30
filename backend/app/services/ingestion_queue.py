@@ -44,6 +44,8 @@ from app.models.ingestion_job import (
 
 logger = logging.getLogger(__name__)
 
+CLEANUP_SECONDS = 60
+
 Processor = Callable[[IngestionJob, AsyncSession], Awaitable[dict | None]]
 
 
@@ -285,6 +287,7 @@ class IngestionWorker:
         concurrency: int | None = None,
         worker_id: str | None = None,
         alive_file: Path | None = None,
+        cleanup: Callable[[async_sessionmaker], Awaitable[None]] | None = None,
     ):
         if session_factory is None:
             from app.core.database import AsyncSessionLocal
@@ -294,6 +297,8 @@ class IngestionWorker:
         self.concurrency = max(1, concurrency or settings.NEXUSRAG_INGESTION_CONCURRENCY)
         self.worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
         self._alive_file = alive_file  # touched while the worker runs, for Docker's health check
+        self._cleanup = cleanup  # run once a minute (app/services/cleanup.py)
+        self._cleaning: asyncio.Task | None = None
         self._wake = asyncio.Event()
         self._stopping = False
         self._main: asyncio.Task | None = None
@@ -314,6 +319,9 @@ class IngestionWorker:
         if self._main is not None:
             await asyncio.gather(self._main, return_exceptions=True)
             self._main = None
+        if self._cleaning is not None:
+            self._cleaning.cancel()
+            await asyncio.gather(self._cleaning, return_exceptions=True)
         if self._running:
             _, pending = await asyncio.wait(set(self._running), timeout=grace_seconds)
             for task in pending:
@@ -342,11 +350,15 @@ class IngestionWorker:
     # -- main loop -----------------------------------------------------
 
     async def _run(self) -> None:
-        last_recovery = 0.0
+        last_recovery, last_cleanup = 0.0, time.monotonic()
         while not self._stopping:
             self._wake.clear()
             if self._alive_file:
                 self._alive_file.touch()
+            if (self._cleanup and time.monotonic() - last_cleanup > CLEANUP_SECONDS
+                    and (self._cleaning is None or self._cleaning.done())):
+                self._cleaning = asyncio.create_task(self._cleanup(self._sf), name="cleanup")
+                last_cleanup = time.monotonic()
             try:
                 if time.monotonic() - last_recovery > max(10, settings.NEXUSRAG_INGESTION_STALE_SECONDS / 2):
                     await self.recover_stale()
@@ -601,7 +613,8 @@ _worker: IngestionWorker | None = None
 def start_worker() -> IngestionWorker:
     global _worker
     if _worker is None:
-        _worker = IngestionWorker()
+        from app.services.cleanup import remove_leftovers
+        _worker = IngestionWorker(cleanup=remove_leftovers)
         _worker.start()
     return _worker
 

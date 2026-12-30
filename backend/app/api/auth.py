@@ -261,6 +261,8 @@ async def change_password(body: PasswordChange, db: AsyncSession = Depends(get_d
         raise HTTPException(status.HTTP_400_BAD_REQUEST, problem)
     user.password_hash = A.hash_password(body.new_password)
     user.token_version += 1  # sign out other sessions
+    # whoever knew the old password may have made a key
+    await db.execute(update(ApiToken).where(ApiToken.user_id == user.id).values(revoked=True))
     await db.commit()
 
 

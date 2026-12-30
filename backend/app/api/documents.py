@@ -316,16 +316,18 @@ async def delete_document(
     db: AsyncSession = Depends(get_db),
     principal: Principal = Depends(get_principal),
 ):
-    """Delete a document and its chunks from vector store"""
+    """Delete a document and its search data. Whatever is left (the knowledge
+    graph, or everything when a store is down) goes within a minute or so, see
+    app/services/cleanup.py."""
     document = await require_document(db, principal, document_id, "editor")
 
-    if document.status == DocumentStatus.INDEXED:
-        try:
-            from app.services.rag_service import get_rag_service
-            rag_service = get_rag_service(db, document.workspace_id)
-            await rag_service.delete_document(document_id)
-        except Exception as e:
-            logger.warning(f"Failed to delete chunks from vector store: {e}")
+    # Whatever its status: a failed document can have data of an earlier run
+    try:
+        from app.services.rag_service import get_rag_service
+        rag_service = get_rag_service(db, document.workspace_id)
+        await rag_service.delete_document(document_id)
+    except Exception as e:
+        logger.warning(f"Failed to delete chunks from vector store: {e}")
 
     file_path = UPLOAD_DIR / document.filename
     try:
