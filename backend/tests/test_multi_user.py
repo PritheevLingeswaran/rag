@@ -193,6 +193,26 @@ async def test_password_change_revokes_sessions(env):
     assert r.status_code == 200
 
 
+async def test_a_password_change_cancels_the_api_tokens(env, monkeypatch):
+    from app import set_password as cli
+
+    async def token(who):
+        r = await env.client.post("/api/v1/auth/tokens", json={"name": "ci"}, headers=env.h(who))
+        return {"Authorization": f"Bearer {r.json()['token']}"}
+
+    async def works(headers):
+        return (await env.client.get("/api/v1/auth/me", headers=headers)).status_code == 200
+
+    alice, bob = await token("alice"), await token("bob")
+    r = await env.client.post("/api/v1/auth/password", headers=env.h("alice"),
+                              json={"current_password": ALICE[1], "new_password": "another-Pass-1"})
+    assert r.status_code == 204, r.text
+    assert not await works(alice) and await works(bob)
+    monkeypatch.setattr(cli, "AsyncSessionLocal", env.sf)
+    assert await cli.set_password(BOB[0], "another-Pass-2") is None
+    assert not await works(bob)
+
+
 async def test_api_token_lifecycle(env):
     r = await env.client.post("/api/v1/auth/tokens", json={"name": "ci"}, headers=env.h("alice"))
     assert r.status_code in (200, 201), r.text

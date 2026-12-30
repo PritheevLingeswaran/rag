@@ -645,7 +645,7 @@ async def test_tool_list_is_read_while_the_model_thinks(env, setup, use_provider
         async def astream(self, messages, **kw):
             first = len(self.calls) == 0
             if first:
-                await asyncio.sleep(0.4)  # the model takes longer than the list
+                await asyncio.sleep(2)  # the model takes longer than the list, also on a busy computer
             async for c in super().astream(messages, **kw):
                 yield c
             if first:

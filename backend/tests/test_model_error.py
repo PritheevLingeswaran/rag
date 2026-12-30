@@ -40,6 +40,12 @@ def test_provider_reason(raw, reason):
     assert provider_reason(raw) == reason
 
 
+def test_a_used_up_plan_is_said_in_plain_words():
+    raw = "429 Too Many Requests. {'message': '{ \"error\": { \"message\": \"You exceeded your current quota\" } }'}"
+    assert provider_reason(raw).startswith("The request limit of your AI plan is reached. Wait a minute")
+    assert provider_reason(raw + " Generate content requests per day limit exceeded").startswith("Today's request limit")
+
+
 def test_a_long_reason_is_cut():
     out = provider_reason("x" * 900)
     assert len(out) == 240 and out.endswith("…")
@@ -151,3 +157,25 @@ async def test_ollama_stream_failure_yields_the_reason(monkeypatch):
     assert kinds[0] == "error" and "qwen9" in chunks[0].text
     assert "usage" not in kinds and kinds[-1] == "turn_end"
     assert not isinstance(getattr(chunks[0], "usage", None), LLMUsage)
+
+
+# ---------------------------------------------------------------------------
+# An answer that breaks off in the middle
+# ---------------------------------------------------------------------------
+
+BROKEN = [StreamChunk(type="text", text="Two compan"), StreamChunk(type="error", text="connection lost")]
+
+
+async def test_an_answer_that_breaks_off_is_started_again(use_provider, fake_search):
+    provider = use_provider(FakeProvider([tool_turn("on-call"), BROKEN, text_turn("Two companies.")]))
+    events = await run_agent("q")
+    done = events["complete"][0]
+    assert done["answer"] == "Two companies." and done["model_error"] is None
+    assert len(events["token_rollback"]) == 1 and len(provider.calls) == 3
+
+
+async def test_an_answer_that_breaks_off_twice_says_so(use_provider, fake_search):
+    provider = use_provider(FakeProvider([tool_turn("on-call"), BROKEN, BROKEN]))
+    done = (await run_agent("q"))["complete"][0]
+    assert done["answer"].startswith("Two compan") and "this answer is incomplete" in done["answer"]
+    assert done["model_error"] is None and len(provider.calls) == 3

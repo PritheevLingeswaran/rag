@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 from types import SimpleNamespace as NS
 
+import httpx
 import pytest
 
 from app.services.llm.types import LLMImagePart, LLMMessage, ToolSpec
@@ -250,7 +251,7 @@ async def test_gemini_astream_emits_turn_end_with_full_content():
     ]
     stream_chunks = [
         NS(candidates=[NS(content=NS(parts=[parts[0]]))], usage_metadata=None),
-        NS(candidates=[NS(content=NS(parts=[parts[1]]))],
+        NS(candidates=[NS(content=NS(parts=[parts[1]]), finish_reason="STOP")],
            usage_metadata=NS(prompt_token_count=500, candidates_token_count=20,
                              thoughts_token_count=30, cached_content_token_count=0)),
     ]
@@ -491,3 +492,122 @@ async def test_structured_call_on_haiku_4_5_sends_no_effort(monkeypatch):
     await p.acomplete_json([LLMMessage(role="user", content="hi")], schema={"type": "object"}, effort="high")
     assert sent["output_config"] == {"format": {"type": "json_schema", "schema": {"type": "object"}}}
     assert "thinking" not in sent
+
+
+# ---------------------------------------------------------------------------
+# Gemini: a connection dropped while waiting for the answer
+# ---------------------------------------------------------------------------
+
+def _gemini(monkeypatch):
+    import app.services.llm.gemini as gem
+    monkeypatch.setattr(gem.time, "sleep", lambda s: None)
+
+    async def no_wait(s):
+        return None
+    monkeypatch.setattr(gem.asyncio, "sleep", no_wait)
+    return GeminiLLMProvider(api_key="test", model="gemini-3.5-flash-lite")
+
+
+@pytest.mark.parametrize("drops,answer", [(1, "ok"), (2, "ok"), (3, "")])
+def test_gemini_asks_again_when_the_connection_drops(monkeypatch, drops, answer):
+    p, calls = _gemini(monkeypatch), []
+
+    def generate_content(**kw):
+        calls.append(1)
+        if len(calls) <= drops:
+            raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+        return NS(text="ok", usage_metadata=None)
+
+    p._client = NS(models=NS(generate_content=generate_content))
+    assert p.complete([LLMMessage(role="user", content="q")]) == answer
+    assert len(calls) == min(drops + 1, 3)
+
+
+class _TooMany(Exception):
+    code = 429
+
+
+@pytest.mark.parametrize("message,waited", [
+    ("Generate content requests per minute limit exceeded. Please retry in 18.05s.", [19.05]),
+    ("Generate content requests per day limit exceeded. Please retry in 18.05s.", []),
+    ("Please retry in 7200s.", []),
+    ("You exceeded your current quota.", []),
+])
+def test_gemini_waits_as_long_as_google_says_for_the_minute_limit(monkeypatch, message, waited):
+    import app.services.llm.gemini as gem
+    p, slept, calls = _gemini(monkeypatch), [], []
+    monkeypatch.setattr(gem.time, "sleep", lambda s: slept.append(round(s, 2)))
+
+    def generate_content(**kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise _TooMany(message)
+        return NS(text="ok", usage_metadata=None)
+
+    p._client = NS(models=NS(generate_content=generate_content))
+    assert p.complete([LLMMessage(role="user", content="q")]) == ("ok" if waited else "")
+    assert slept == waited
+
+
+def test_gemini_does_not_repeat_other_errors(monkeypatch):
+    p, calls = _gemini(monkeypatch), []
+
+    def generate_content(**kw):
+        calls.append(1)
+        raise ValueError("bad request")
+
+    p._client = NS(models=NS(generate_content=generate_content))
+    assert p.complete([LLMMessage(role="user", content="q")]) == "" and len(calls) == 1
+
+
+@pytest.mark.parametrize("words_before,texts,errors,asked", [
+    (0, ["hello"], 0, 2),      # nothing shown yet: ask again
+    (1, ["hello", ""], 1, 1),  # the user already saw words: do not start over
+])
+async def test_gemini_stream_starts_again_only_before_the_first_words(monkeypatch, words_before, texts, errors, asked):
+    p, calls = _gemini(monkeypatch), []
+    word = NS(candidates=[NS(content=NS(parts=[gtypes.Part(text="hello")]), finish_reason="STOP")],
+              usage_metadata=None)
+
+    async def stream(**kw):
+        calls.append(1)
+
+        async def gen():
+            if len(calls) == 1:
+                for _ in range(words_before):
+                    yield word
+                raise httpx.ReadError("connection reset")
+            yield word
+        return gen()
+
+    p._client = NS(aio=NS(models=NS(generate_content_stream=stream)))
+    chunks = [c async for c in p.astream([LLMMessage(role="user", content="q")])]
+    assert [c.text for c in chunks if c.type == "text"] == texts
+    assert len([c for c in chunks if c.type == "error"]) == errors and len(calls) == asked
+
+
+async def test_gemini_answer_that_ends_without_a_finish_reason_is_an_error(monkeypatch):
+    p = _gemini(monkeypatch)
+
+    async def stream(**kw):
+        async def gen():
+            yield NS(candidates=[NS(content=NS(parts=[gtypes.Part(text="Two compan")]), finish_reason=None)],
+                     usage_metadata=None)
+        return gen()
+
+    p._client = NS(aio=NS(models=NS(generate_content_stream=stream)))
+    chunks = [c async for c in p.astream([LLMMessage(role="user", content="q")])]
+    assert [c.type for c in chunks][:2] == ["text", "error"]
+
+
+def test_gemini_embedding_failure_is_raised_not_stored_as_zeros(monkeypatch):
+    from app.services.llm.gemini import GeminiEmbeddingProvider
+    _gemini(monkeypatch)
+    p = GeminiEmbeddingProvider(api_key="test")
+
+    def embed_content(**kw):
+        raise ValueError("quota")
+
+    p._client = NS(models=NS(embed_content=embed_content))
+    with pytest.raises(ValueError):
+        p.embed_sync(["text"])

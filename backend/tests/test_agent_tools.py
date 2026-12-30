@@ -270,7 +270,9 @@ async def test_parallel_tool_calls_run_and_are_answered_together(use_provider, f
     step1, step2 = provider.tool_results
     assert [r.call["id"] for r in step1] == ["id0", "id1"]
     assert "=== DOCUMENT SOURCES ===" in step1[0].text and "Now answer" not in step1[0].text
-    assert step2[0].text == "870 / 640 = 1.359375" and not step2[0].is_error
+    assert step2[0].text.startswith("870 / 640 = 1.359375\n") and not step2[0].is_error
+    # small models answer in the language of the documents unless told again
+    assert step2[0].text.endswith('language of the user\'s question: "Compare revenues"]')
     # The system prompt stays across steps
     assert {c["system_prompt"] for c in provider.calls} == {SYS + chat_agent.AGENT_TOOL_SYSTEM}
 
@@ -346,7 +348,7 @@ async def test_step_limit_answers_from_gathered_results(use_provider, fake_searc
     events = await run_agent("question")
 
     assert len(provider.tool_results) == 2
-    assert provider.tool_results[1][-1].text.endswith(chat_agent._LAST_STEP_NOTE)
+    assert provider.tool_results[1][-1].text.count(chat_agent._LAST_STEP_NOTE) == 1
     # The third request still asked for tools; the fallback answers without them
     assert fake_search.queries == [("a", 8)]
     final = provider.calls[-1]
