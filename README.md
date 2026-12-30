@@ -133,14 +133,7 @@ Settings are in `.env`. After a change, run `docker compose up -d`. These are th
 | `ANTHROPIC_API_KEY` | | Key for Claude; also turns on Deep Research |
 | `OLLAMA_MODEL` | `gemma3:12b` | Local model |
 | `KG_EMBEDDING_PROVIDER` | `gemini` | `sentence_transformers` keeps the knowledge graph local |
-| `NEXUSRAG_KG_LANGUAGE` | `English` | Language of the knowledge graph |
-| `NEXUSRAG_ENABLE_KG` | `true` | `false` makes adding files faster, without the graph |
-| `NEXUSRAG_RERANKER_MODEL` | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Model that sorts passages; this one is light enough for a laptop |
-| `NEXUSRAG_AUTH_MODE` | `required` | `none` turns login off, only for your own computer |
-| `NEXUSRAG_DEFAULT_USER_MONTHLY_BUDGET_USD` | `0` | Monthly limit per person; `0` means no limit |
 | `BACKUP_DIR` | `./backups` | Where the daily backups go |
-
-The names start with `NEXUSRAG_` because smart-rag is built on [NexusRAG](#credits-and-license).
 
 <details>
 <summary><b>Use Claude instead of Gemini</b></summary>
@@ -183,7 +176,7 @@ Local models need a strong computer.
 smart-rag has its own MCP server at `http://localhost:8001/mcp`. It lets other AI apps list workspaces, look up a document and search.
 
 1. In smart-rag, open **Settings > Account** and create a personal API token.
-2. Put it in `.env` as `NEXUSRAG_MCP_API_TOKEN` and run `docker compose up -d`.
+2. In `.env`, find the line with `MCP_API_TOKEN=`, remove the `#` in front, put the token after the `=`, and run `docker compose up -d`.
 3. In the other app, add the address above with the header `Authorization: Bearer <MCP_HTTP_TOKEN from .env>`.
 
 </details>
@@ -229,11 +222,3 @@ cd frontend && pnpm install && pnpm test
 ```
 
 Some backend tests need a PostgreSQL database in `TEST_DATABASE_URL` and are skipped without one.
-
-## Credits and license
-
-smart-rag is based on **[NexusRAG](https://github.com/LeDat98/NexusRAG) by Le Duc Dat**, who built the original search, chat and research features. This version adds a new design, a lighter setup for normal computers, and the parts for real use: login by default, backups, monitoring and https.
-
-The original author's quality tests are in the [evaluation report](showcase/rag_evaluation_report.md). They were made with other models and settings, so expect different results here.
-
-MIT License &copy; 2026 Le Duc Dat, as stated in the NexusRAG README.
