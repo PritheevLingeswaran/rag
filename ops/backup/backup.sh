@@ -3,7 +3,7 @@
 # now             back up once
 # check           exit 1 if the newest backup is older than 36 hours
 # list            show the backups
-# restore <name>  put one back; stop backend and chromadb first (docs/PRODUCTION.md)
+# restore <name>  put one back; stop backend, worker and chromadb first (docs/PRODUCTION.md)
 set -eu
 umask 077
 DIR=/backups
@@ -54,7 +54,7 @@ restore() {
     [ -s "$from/$f" ] || { echo "$from/$f is missing: nothing was changed"; exit 1; }
   done
   users=$(psql -Atc "select count(*) from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid()")
-  [ "$users" = 0 ] || { echo "The app is still running. First: docker compose stop backend chromadb"; exit 1; }
+  [ "$users" = 0 ] || { echo "The app is still running. First: docker compose stop backend worker chromadb"; exit 1; }
   echo "saving the current state first"
   backup
   psql -q -v ON_ERROR_STOP=1 -c 'drop schema public cascade; create schema public;'

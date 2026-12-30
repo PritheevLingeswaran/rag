@@ -24,6 +24,10 @@ groups:
       - alert: A document failed
         expr: sum(delta(smartrag_documents{status="FAILED"}[1h])) > 0
         annotations: { summary: "A document could not be processed in the last hour." }
+      - alert: Documents are not being read
+        expr: sum(smartrag_ingestion_jobs{status=~"queued|stuck"}) > 0 unless on() smartrag_ingestion_jobs{status="running"} > 0
+        for: 10m
+        annotations: { summary: "Documents are waiting but the worker does not read them. See: docker compose logs worker" }
       - alert: Backup is too old
         expr: time() - smartrag_backup_last_success_timestamp > 129600
         for: 30m
