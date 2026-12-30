@@ -98,10 +98,12 @@ Restoring a backup, alert e-mails and moving to a server are explained in **[doc
 flowchart LR
     You([You]) --> Web[Website<br/>React + nginx]
     Web --> API[Backend<br/>FastAPI]
+    API -- new documents --> Worker[Worker<br/>reads documents]
     API --> DB[(PostgreSQL<br/>accounts, chats,<br/>word search)]
     API --> Vec[(ChromaDB<br/>search by meaning)]
     API --> KG[(LightRAG<br/>knowledge graph)]
     API --> LLM[Gemini, Claude<br/>or Ollama]
+    Worker --> DB & Vec & KG & LLM
 ```
 
 **When you add a file**
