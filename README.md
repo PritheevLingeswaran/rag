@@ -190,7 +190,7 @@ smart-rag has its own MCP server at `http://localhost:8001/mcp`. It lets other A
 - Never upload your `.env` file. Git already ignores it.
 - **On Gemini's free plan, Google may use what you send to improve its products.** Use the paid plan for private documents ([Google's price page](https://ai.google.dev/gemini-api/docs/pricing)).
 
-AI answers can be wrong. Check the linked source before you rely on one.
+AI answers can be wrong. In our test, 56 of 62 questions were answered fully right ([details](docs/PRODUCTION.md#how-correct-are-the-answers)). Check the linked source before you rely on one.
 
 ## Speed
 
