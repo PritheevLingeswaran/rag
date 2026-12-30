@@ -222,3 +222,7 @@ cd frontend && pnpm install && pnpm test
 ```
 
 Some backend tests need a PostgreSQL database in `TEST_DATABASE_URL` and are skipped without one.
+
+---
+
+Designed, customised and maintained by **Pritheev Lingeswaran**.
