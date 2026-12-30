@@ -135,7 +135,7 @@ function AccountSection() {
           <button className="btn sec" disabled={!name.trim() || name.trim() === (user?.name ?? "")} onClick={saveName}>Save</button>
         </div>
       </Field>
-      <Field label="Password" help="Changing it signs you out everywhere, including here.">
+      <Field label="Password" help="Changing it signs you out everywhere, including here, and cancels your API tokens.">
         <div style={{ display: "grid", gap: 8, maxWidth: 440 }}>
           <input className="input" type="password" aria-label="Current password" placeholder="Current password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
           <input className="input" type="password" aria-label="New password" placeholder="New password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
