@@ -53,13 +53,14 @@ COPY backend/ .
 # into the /models volume at first start and stay there across updates.
 RUN mkdir -p data/docling data/lightrag uploads /models/tiktoken && chown -R app:app data uploads /models
 ENV HF_HOME=/models TIKTOKEN_CACHE_DIR=/models/tiktoken PYTHONDONTWRITEBYTECODE=1
-# No progress bars in the log
+# No progress bars in the log (app/core/logs.py silences the rest)
 ENV TQDM_DISABLE=1
 
 USER app
 
 EXPOSE 8080
 
+# Keep connections open longer than clients wait between two requests (default 5 s), or some fail.
 # Believe the visitor's address and https from our own web server only (private networks),
 # or the login protection would see every visitor as one.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--timeout-keep-alive", "75", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"]
