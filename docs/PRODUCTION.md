@@ -10,11 +10,19 @@ Commands are for the project folder. On Windows use PowerShell; on a server, the
 | Stop (nothing is lost) | `docker compose stop` |
 | See if all parts are healthy | `docker compose ps` |
 | See what went wrong | `docker compose logs --tail 100 backend` |
+| See why a document failed | `docker compose logs --tail 100 worker` |
+| Read every document again | `docker compose exec backend python -m app.reindex` |
 | Start after changing `.env` | `docker compose up -d` |
 | Install a changed version of the code | `docker compose up -d --build` |
 
 - **The app:** http://localhost:5174
 - **Charts and problems:** http://localhost:3001, user `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env`
+
+**Finding one problem in the log.** Each line has the time and a code in brackets, such as `[3f9c21ab]`. All lines of one request share the code. When the app shows "Internal server error (code 3f9c21ab)", search for it on Windows with `docker compose logs backend | findstr 3f9c21ab`, on Linux with `grep`.
+
+**Two parts share the work.** `backend` answers people, `worker` reads documents. If a broken file stops the worker, chat goes on, the worker starts again by itself and tries the file up to three times. `BACKEND_MEMORY` and `WORKER_MEMORY` in `.env` limit how much memory each may use.
+
+**Changing `NEXUSRAG_EMBEDDING_MODEL` or `KG_EMBEDDING_MODEL`** makes the existing search data useless. The app refuses to mix the two and deletes nothing. Change the setting back, or build the data again with `docker compose exec backend python -m app.reindex`. That reads every document again, which takes time and AI credit.
 
 ## Accounts
 
@@ -40,14 +48,14 @@ docker compose exec backup sh /backup.sh list
 To go back to an earlier state (the current state is saved first):
 
 ```
-docker compose stop backend chromadb
+docker compose stop backend worker chromadb
 docker compose run --rm backup restore 2026-12-29_093000
 docker compose up -d
 ```
 
 ## Alerts by e-mail
 
-Fill in `SMTP_ENABLED=true`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `ALERT_EMAIL` in `.env` (Gmail needs an *app password*), then `docker compose up -d`. You get a mail when the app or a database is down, requests fail, answers are slow, a document fails, a backup is too old or the disk is almost full. The list is in [`ops/monitoring/alerts.yml`](../ops/monitoring/alerts.yml).
+Fill in `SMTP_ENABLED=true`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `ALERT_EMAIL` in `.env` (Gmail needs an *app password*), then `docker compose up -d`. You get a mail when the app or a database is down, requests fail, answers are slow, a document fails or is not read, a backup is too old or the disk is almost full. The list is in [`ops/monitoring/alerts.yml`](../ops/monitoring/alerts.yml).
 
 ## Moving to a server
 
