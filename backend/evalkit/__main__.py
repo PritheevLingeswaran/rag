@@ -19,7 +19,9 @@ NexusRAG eval kit
 
 Results: ``eval/runs/<label>.json`` (records + summary) and
 ``eval/runs/<label>.md`` (report). ``run`` exits non-zero when a gate fails.
-The judge needs ANTHROPIC_API_KEY; NEXUSRAG_API_KEY is sent to the API if set.
+The judge needs ANTHROPIC_API_KEY, or GOOGLE_AI_API_KEY with ``--judge-model gemini-...``.
+``--judge-model none`` only collects the answers, for grading by hand or with ``regrade``.
+NEXUSRAG_API_KEY (a personal API token) is sent to the API if set.
 """
 from __future__ import annotations
 

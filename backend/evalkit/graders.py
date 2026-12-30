@@ -118,6 +118,15 @@ class Judge:
         from app.services.llm.anthropic import AnthropicLLMProvider
 
         self.model = model
+        self.sem = asyncio.Semaphore(concurrency)
+        if model == "none":  # collect the answers, to be graded by hand or with "regrade"
+            self.attempts, self.chain = 0, []
+            return
+        if model.startswith("gemini"):
+            from app.services.llm.gemini import GeminiLLMProvider
+            self.provider = GeminiLLMProvider(os.environ["GOOGLE_AI_API_KEY"], model=model)
+            self.chain, self.attempts = [self.provider], attempts
+            return
         key = os.environ["ANTHROPIC_API_KEY"]
         self.provider = AnthropicLLMProvider(key, model=model, effort="medium", enable_fallback=False)
         # A safety classifier can decline to grade an adversarial transcript
@@ -125,7 +134,6 @@ class Judge:
         self.chain = [self.provider] + [
             AnthropicLLMProvider(key, model=m, effort="medium", enable_fallback=False)
             for m in fallback_models if m and m != model]
-        self.sem = asyncio.Semaphore(concurrency)
         self.attempts = max(attempts, len(self.chain))
 
     async def grade(self, item: EvalItem, answer: str, sources: list[dict]) -> tuple[dict, float]:
