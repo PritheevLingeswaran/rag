@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import io
 import os
 import re
 import uuid
+import zipfile
 import logging
 from pathlib import Path
 
@@ -63,6 +65,9 @@ ALLOWED_EXTENSIONS = {
     ".mp3", ".wav", ".m4a", ".ogg", ".flac", ".mp4", ".mov", ".mkv", ".webm",
 }
 MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
+# Office files and e-books are zip archives: a tiny one can unpack to many GB.
+MAX_UNPACKED_SIZE = 500 * 1024 * 1024
+MAX_ZIP_ENTRIES = 20_000
 
 # File signatures: the content must match the extension, so a renamed
 # executable or archive is not handed to the parsers.
@@ -84,6 +89,18 @@ def safe_filename(name: str) -> str:
     return name or "upload"
 
 
+def _zip_problem(content: bytes) -> str | None:
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as zf:
+            entries = zf.infolist()
+    except (zipfile.BadZipFile, ValueError, NotImplementedError):
+        return None  # damaged: the parser says so
+    # The stated sizes can be trusted: Python never unpacks more than an entry states.
+    if len(entries) > MAX_ZIP_ENTRIES or sum(e.file_size for e in entries) > MAX_UNPACKED_SIZE:
+        return "File is too large once unpacked"
+    return None
+
+
 def content_mismatch(ext: str, content: bytes) -> str | None:
     """Why ``content`` does not look like a ``ext`` file, or None."""
     if not content:
@@ -91,6 +108,8 @@ def content_mismatch(ext: str, content: bytes) -> str | None:
     if ext in _MAGIC:
         if not any(content.startswith(m) for m in _MAGIC[ext]):
             return f"File content does not match its {ext} extension"
+        if _MAGIC[ext] == [_ZIP_MAGIC]:
+            return _zip_problem(content)
     elif ext in _TEXT_EXTENSIONS:
         if b"\x00" in content[:8192]:
             return f"File content does not look like {ext} text"

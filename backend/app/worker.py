@@ -14,18 +14,20 @@ import argparse
 import asyncio
 import logging
 import signal
+from pathlib import Path
 
+from app.core import logs
 from app.core.database import engine
 from app.services.ingestion_queue import IngestionWorker
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logs.setup()
 logger = logging.getLogger("nexusrag.worker")
 
 
-async def main(once: bool) -> None:
+async def main(once: bool, alive_file: Path | None = None) -> None:
     import app.models  # noqa: F401  (register all mappers)
 
-    worker = IngestionWorker()
+    worker = IngestionWorker(alive_file=alive_file)
     try:
         if once:
             await worker.recover_stale()
@@ -50,4 +52,6 @@ async def main(once: bool) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="NexusRAG ingestion worker")
     parser.add_argument("--once", action="store_true", help="process due jobs and exit")
-    asyncio.run(main(parser.parse_args().once))
+    parser.add_argument("--alive-file", type=Path, help="touched every few seconds, for a health check")
+    args = parser.parse_args()
+    asyncio.run(main(args.once, args.alive_file))

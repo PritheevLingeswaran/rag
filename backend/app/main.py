@@ -16,8 +16,9 @@ from sqlalchemy import text, update
 
 from app.core.config import settings
 from app.core.database import engine, Base
+from app.core import logs
 
-logging.basicConfig(level=logging.INFO)
+logs.setup()
 logger = logging.getLogger(__name__)
 
 
@@ -167,16 +168,24 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Outermost: every line of a request carries its code
+app.add_middleware(logs.RequestLogMiddleware)
 
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     logger.error(f"Unhandled exception: {exc}", exc_info=True)
-    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+    code = logs.request_id.get()
+    return JSONResponse(status_code=500, headers={"X-Request-ID": code},
+                        content={"detail": f"Internal server error (code {code})"})
 
 
 @app.get("/health")
 async def health():
+    """503 while a database is down: without them the app cannot answer."""
+    down = await _metrics.dependencies_down()
+    if down:
+        return JSONResponse(status_code=503, content={"status": "unhealthy", "down": down})
     return {"status": "healthy"}
 
 

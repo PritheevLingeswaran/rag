@@ -8,8 +8,13 @@ File-based storage (NetworkX graph + NanoVectorDB) — no extra Docker services.
 Usage:
     kg = KnowledgeGraphService(workspace_id=1)
     await kg.ingest("markdown text from document...")
-    result = await kg.query("What are the key themes?", mode="hybrid")
-    await kg.cleanup()
+    entities = await kg.get_entities()
+
+LightRAG keeps one folder's data in process-wide memory, so a process can have
+one workspace open at a time. Writing therefore opens it, saves and closes it
+again, one document at a time. Reading never opens LightRAG: it reads the graph
+file, which is replaced in one step, so it also sees what another process (the
+ingestion worker) wrote.
 """
 from __future__ import annotations
 
@@ -20,6 +25,7 @@ import shutil
 from pathlib import Path
 from typing import Optional
 
+import networkx as nx
 import numpy as np
 
 from app.core.config import settings
@@ -27,6 +33,33 @@ from app.services.llm import get_embedding_provider, get_llm_provider
 from app.services.llm.types import LLMMessage
 
 logger = logging.getLogger(__name__)
+
+_write_lock = asyncio.Lock()
+# graph file -> ((mtime, size), graph); graphs are only read, never changed
+_graphs: dict[str, tuple[tuple[int, int], nx.Graph]] = {}
+
+
+def _load_graph(path: Path) -> nx.Graph:
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        _graphs.pop(str(path), None)
+        return nx.Graph()
+    version = (st.st_mtime_ns, st.st_size)
+    hit = _graphs.get(str(path))
+    if hit is None or hit[0] != version:
+        if len(_graphs) >= 16:
+            _graphs.pop(next(iter(_graphs)), None)
+        hit = _graphs[str(path)] = (version, nx.read_graphml(path))
+    return hit[1]
+
+
+def _nodes(graph: nx.Graph) -> list[dict]:
+    return [{**data, "id": node} for node, data in graph.nodes(data=True)]
+
+
+def _edges(graph: nx.Graph) -> list[dict]:
+    return [{**data, "source": a, "target": b} for a, b, data in graph.edges(data=True)]
 
 
 # ---------------------------------------------------------------------------
@@ -92,14 +125,14 @@ class KnowledgeGraphService:
         # Per-workspace overrides (fallback to global settings)
         self.kg_language = kg_language or settings.NEXUSRAG_KG_LANGUAGE
         self.kg_entity_types = kg_entity_types or settings.NEXUSRAG_KG_ENTITY_TYPES
-        self._rag = None
-        self._initialized = False
 
-    async def _get_rag(self):
-        """Lazy-initialize LightRAG instance."""
-        if self._rag is not None and self._initialized:
-            return self._rag
+    async def _graph(self) -> nx.Graph:
+        path = Path(self.working_dir) / "graph_chunk_entity_relation.graphml"
+        return await asyncio.to_thread(_load_graph, path)
 
+    async def _open(self):
+        """A LightRAG on this workspace's folder. Hold ``_write_lock``, and
+        finalize it before the lock is released."""
         from lightrag import LightRAG
         from lightrag.utils import wrap_embedding_func_with_attrs
         from lightrag.kg.shared_storage import initialize_pipeline_status
@@ -110,17 +143,11 @@ class KnowledgeGraphService:
         emb_provider = get_embedding_provider()
         embedding_dim = emb_provider.get_dimension()
 
-        # Detect dimension mismatch when switching providers
         dim_marker = Path(self.working_dir) / ".embedding_dim"
-        if dim_marker.exists():
-            prev_dim = int(dim_marker.read_text().strip())
-            if prev_dim != embedding_dim:
-                logger.warning(
-                    f"Embedding dimension changed ({prev_dim} → {embedding_dim}) "
-                    f"for workspace {self.workspace_id}. Clearing KG data for rebuild."
-                )
-                shutil.rmtree(self.working_dir)
-                os.makedirs(self.working_dir, exist_ok=True)
+        if dim_marker.exists() and (prev_dim := int(dim_marker.read_text().strip())) != embedding_dim:
+            raise ValueError(
+                f"the KG embedding model changed (dimension {prev_dim} -> {embedding_dim}): "
+                "change the setting back, or run: python -m app.reindex")
         dim_marker.write_text(str(embedding_dim))
 
         @wrap_embedding_func_with_attrs(embedding_dim=embedding_dim, max_token_size=8192)
@@ -134,7 +161,7 @@ class KnowledgeGraphService:
         if "default_embedding_timeout" in {f.name for f in dataclasses.fields(LightRAG)}:
             extra_kwargs["default_embedding_timeout"] = settings.NEXUSRAG_KG_EMBEDDING_TIMEOUT
 
-        self._rag = LightRAG(
+        rag = LightRAG(
             **extra_kwargs,
             working_dir=self.working_dir,
             llm_model_func=_kg_llm_complete,
@@ -151,101 +178,38 @@ class KnowledgeGraphService:
             },
         )
 
-        await self._rag.initialize_storages()
+        await rag.initialize_storages()
         await initialize_pipeline_status()
-        self._initialized = True
 
         logger.info(
             f"LightRAG initialized for workspace {self.workspace_id} "
             f"(embedding_dim={embedding_dim})"
         )
-        return self._rag
+        return rag
 
     async def ingest(self, markdown_content: str) -> None:
         """
         Ingest markdown content into the knowledge graph.
         LightRAG extracts entities and relationships automatically.
         """
-        rag = await self._get_rag()
-
         if not markdown_content.strip():
             logger.warning(f"Empty content for workspace {self.workspace_id}, skipping KG ingest")
             return
 
-        try:
-            await rag.ainsert(markdown_content)
-            logger.info(
-                f"KG ingested {len(markdown_content)} chars for workspace {self.workspace_id}"
-            )
-
-            # Check if entities were actually extracted
+        async with _write_lock:
+            rag = await self._open()
             try:
-                all_nodes = await rag.chunk_entity_relation_graph.get_all_nodes()
-                if not all_nodes:
-                    from app.core.config import settings
-                    model = settings.active_llm_model
-                    logger.warning(
-                        f"KG extraction produced 0 entities for workspace {self.workspace_id}. "
-                        f"Model '{model}' may not support LightRAG's entity extraction format. "
-                        f"Consider using a larger model (e.g. qwen3:14b, gemma3:12b) for KG."
-                    )
-            except Exception:
-                pass
+                await rag.ainsert(markdown_content)
+            finally:
+                await rag.finalize_storages()
+        logger.info(f"KG ingested {len(markdown_content)} chars for workspace {self.workspace_id}")
 
-        except Exception as e:
-            logger.error(f"KG ingest failed for workspace {self.workspace_id}: {e}")
-            raise
-
-    async def query(
-        self,
-        question: str,
-        mode: str = "hybrid",
-        top_k: int = 10,
-    ) -> str:
-        """
-        Query the knowledge graph.
-
-        Args:
-            question: Natural language question
-            mode: Query mode — "naive", "local", "global", "hybrid"
-            top_k: Number of results
-
-        Returns:
-            LightRAG response text with KG-augmented answer
-        """
-        from lightrag import QueryParam
-
-        rag = await self._get_rag()
-
-        try:
-            result = await asyncio.wait_for(
-                rag.aquery(
-                    question,
-                    param=QueryParam(mode=mode, top_k=top_k),
-                ),
-                timeout=settings.NEXUSRAG_KG_QUERY_TIMEOUT,
-            )
-            return result or ""
-        except asyncio.TimeoutError:
+        if not (await self._graph()).number_of_nodes():
             logger.warning(
-                f"KG query timed out after {settings.NEXUSRAG_KG_QUERY_TIMEOUT}s "
-                f"for workspace {self.workspace_id}"
+                f"KG extraction produced 0 entities for workspace {self.workspace_id}. "
+                f"Model '{settings.active_llm_model}' may not support LightRAG's entity extraction format. "
+                f"Consider using a larger model (e.g. qwen3:14b, gemma3:12b) for KG."
             )
-            return ""
-        except Exception as e:
-            logger.error(f"KG query failed for workspace {self.workspace_id}: {e}")
-            return ""
-
-    async def cleanup(self) -> None:
-        """Finalize storages on shutdown."""
-        if self._rag:
-            try:
-                await self._rag.finalize_storages()
-                logger.info(f"KG storages finalized for workspace {self.workspace_id}")
-            except Exception as e:
-                logger.warning(f"KG cleanup failed for workspace {self.workspace_id}: {e}")
-            self._rag = None
-            self._initialized = False
 
     def delete_project_data(self) -> None:
         """Delete all KG data for this knowledge base."""
@@ -253,8 +217,6 @@ class KnowledgeGraphService:
         if path.exists():
             shutil.rmtree(path)
             logger.info(f"Deleted KG data for workspace {self.workspace_id}")
-        self._rag = None
-        self._initialized = False
 
     # ------------------------------------------------------------------
     # Knowledge Graph exploration (Phase 9)
@@ -272,11 +234,9 @@ class KnowledgeGraphService:
 
         Returns list of dicts with: name, entity_type, description, degree.
         """
-        rag = await self._get_rag()
-        storage = rag.chunk_entity_relation_graph
-
         try:
-            all_nodes = await storage.get_all_nodes()
+            graph = await self._graph()
+            all_nodes = _nodes(graph)
         except Exception as e:
             logger.error(f"Failed to get KG nodes for workspace {self.workspace_id}: {e}")
             return []
@@ -294,10 +254,7 @@ class KnowledgeGraphService:
                 continue
 
             # Get degree (number of relationships)
-            try:
-                degree = await storage.node_degree(node_id)
-            except Exception:
-                degree = 0
+            degree = graph.degree(node_id)
 
             entities.append({
                 "name": node_id,
@@ -322,11 +279,8 @@ class KnowledgeGraphService:
         If entity_name is provided, returns only relationships involving that entity.
         Returns list of dicts with: source, target, description, keywords, weight.
         """
-        rag = await self._get_rag()
-        storage = rag.chunk_entity_relation_graph
-
         try:
-            all_edges = await storage.get_all_edges()
+            all_edges = _edges(await self._graph())
         except Exception as e:
             logger.error(f"Failed to get KG edges for workspace {self.workspace_id}: {e}")
             return []
@@ -361,48 +315,36 @@ class KnowledgeGraphService:
 
         Returns {nodes: [...], edges: [...], is_truncated: bool}.
         """
-        rag = await self._get_rag()
-        storage = rag.chunk_entity_relation_graph
-
         try:
-            label = center_entity if center_entity else "*"
-            kg = await storage.get_knowledge_graph(
-                node_label=label,
-                max_depth=max_depth,
-                max_nodes=max_nodes,
-            )
+            graph = await self._graph()
         except Exception as e:
             logger.error(f"Failed to get KG graph for workspace {self.workspace_id}: {e}")
             return {"nodes": [], "edges": [], "is_truncated": False}
 
-        nodes = []
-        for n in kg.nodes:
-            props = n.properties if hasattr(n, "properties") else {}
-            try:
-                degree = await storage.node_degree(n.id)
-            except Exception:
-                degree = 0
-            nodes.append({
-                "id": n.id,
-                "label": n.id,
-                "entity_type": props.get("entity_type", "Unknown"),
-                "degree": degree,
-            })
-
-        edges = []
-        for e in kg.edges:
-            props = e.properties if hasattr(e, "properties") else {}
-            edges.append({
-                "source": e.source,
-                "target": e.target,
-                "label": props.get("description", "")[:80],
-                "weight": float(props.get("weight", 1.0)),
-            })
+        if center_entity:
+            # nearest first
+            steps = (nx.single_source_shortest_path_length(graph, center_entity, cutoff=max_depth)
+                     if center_entity in graph else {})
+        else:
+            steps = dict.fromkeys(graph, 0)
+        # then the best connected ones
+        ranked = sorted(steps, key=lambda n: (steps[n], -graph.degree(n), n))
+        shown = graph.subgraph(ranked[:max_nodes])
 
         return {
-            "nodes": nodes,
-            "edges": edges,
-            "is_truncated": kg.is_truncated if hasattr(kg, "is_truncated") else False,
+            "nodes": [{
+                "id": n,
+                "label": n,
+                "entity_type": data.get("entity_type", "Unknown"),
+                "degree": graph.degree(n),
+            } for n, data in shown.nodes(data=True)],
+            "edges": [{
+                "source": e["source"],
+                "target": e["target"],
+                "label": e.get("description", "")[:80],
+                "weight": float(e.get("weight", 1.0)),
+            } for e in _edges(shown)],
+            "is_truncated": len(ranked) > max_nodes,
         }
 
     async def get_relevant_context(
@@ -424,12 +366,9 @@ class KnowledgeGraphService:
         Returns:
             Structured string of entities + relationships, or "" if nothing found.
         """
-        rag = await self._get_rag()
-        storage = rag.chunk_entity_relation_graph
-
         try:
-            all_nodes = await storage.get_all_nodes()
-            all_edges = await storage.get_all_edges()
+            graph = await self._graph()
+            all_nodes, all_edges = _nodes(graph), _edges(graph)
         except Exception as e:
             logger.error(f"Failed to get raw KG data for workspace {self.workspace_id}: {e}")
             return ""
@@ -577,12 +516,9 @@ class KnowledgeGraphService:
 
         Returns: entity_count, relationship_count, entity_types, top_entities, avg_degree.
         """
-        rag = await self._get_rag()
-        storage = rag.chunk_entity_relation_graph
-
         try:
-            all_nodes = await storage.get_all_nodes()
-            all_edges = await storage.get_all_edges()
+            graph = await self._graph()
+            all_nodes, all_edges = _nodes(graph), _edges(graph)
         except Exception as e:
             logger.error(f"Failed to get KG analytics for workspace {self.workspace_id}: {e}")
             return {
@@ -602,10 +538,7 @@ class KnowledgeGraphService:
         for node in all_nodes:
             etype = node.get("entity_type", "Unknown")
             type_counts[etype] = type_counts.get(etype, 0) + 1
-            try:
-                degree = await storage.node_degree(node.get("id", ""))
-            except Exception:
-                degree = 0
+            degree = graph.degree(node["id"])
             entities_with_degree.append({
                 "name": node.get("id", ""),
                 "entity_type": etype,

@@ -221,7 +221,7 @@ async def delete_workspace(
     try:
         from app.services.knowledge_graph_service import KnowledgeGraphService
         kg = KnowledgeGraphService(workspace_id)
-        await kg.delete_project_data()
+        kg.delete_project_data()
     except Exception as e:
         logger.warning(f"Failed to delete KG data for workspace {workspace_id}: {e}")
 

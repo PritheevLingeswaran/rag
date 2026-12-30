@@ -245,6 +245,10 @@ class RAGService:
             query=question
         )
 
+    def check_index(self) -> None:
+        """Raise ``EmbeddingModelChanged`` if new vectors would not fit the stored ones."""
+        self.vector_store.check_dimension(self.embedder.dimension)
+
     def get_chunk_count(self) -> int:
         """Return total number of chunks in the knowledge base's vector store."""
         return self.vector_store.count()

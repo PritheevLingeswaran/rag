@@ -33,6 +33,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
+from app.core.logs import request_id
 from app.models.document import Document, DocumentStatus
 from app.models.ingestion_job import (
     ACTIVE_JOB_STATUSES,
@@ -124,6 +125,29 @@ async def enqueue(
     return job, True
 
 
+async def enqueue_workspace_reindex(db: AsyncSession, workspace_id: int) -> list[int]:
+    """Drop a workspace's vectors and knowledge graph and queue its documents to
+    build them again. Needed after a change of an embedding model."""
+    from app.services.knowledge_graph_service import KnowledgeGraphService
+    from app.services.vector_store import get_vector_store
+
+    documents = (await db.execute(select(Document).where(
+        Document.workspace_id == workspace_id,
+        Document.status.notin_([DocumentStatus.PROCESSING, DocumentStatus.PARSING, DocumentStatus.INDEXING]),
+    ))).scalars().all()
+    if not documents:
+        return []
+    try:
+        get_vector_store(workspace_id).delete_collection()
+    except Exception as e:
+        logger.warning("Failed to delete old collection: %s", e)
+    KnowledgeGraphService(workspace_id).delete_project_data()
+
+    queued = [doc.id for doc in documents if (await enqueue(db, doc, kind=JobKind.REINDEX))[1]]
+    await db.commit()
+    return queued
+
+
 async def cancel_job(db: AsyncSession, job: IngestionJob) -> bool:
     """Cancel a job that has not started yet. Running jobs cannot be cancelled."""
     if job.status != JobStatus.QUEUED.value:
@@ -171,6 +195,7 @@ async def process_ingestion_job(job: IngestionJob, db: AsyncSession) -> dict | N
     from app.models.knowledge_base import KnowledgeBase
     from app.services.llm.usage import track_usage, usage_to_dict
     from app.services.rag_service import get_rag_service
+    from app.services.vector_store import EmbeddingModelChanged
 
     document = await db.get(Document, job.document_id)
     if document is None:
@@ -194,6 +219,12 @@ async def process_ingestion_job(job: IngestionJob, db: AsyncSession) -> dict | N
         kg_language=ws.kg_language if ws else None,
         kg_entity_types=ws.kg_entity_types if ws else None,
     )
+
+    # Before anything is deleted
+    try:
+        await asyncio.to_thread(rag_service.check_index)
+    except EmbeddingModelChanged as e:
+        raise PermanentJobError(str(e)) from e
 
     # Retries and reindexes start from a clean slate so chunks never duplicate.
     if job.kind == JobKind.REINDEX.value or job.attempts > 1:
@@ -253,6 +284,7 @@ class IngestionWorker:
         processor: Processor | None = None,
         concurrency: int | None = None,
         worker_id: str | None = None,
+        alive_file: Path | None = None,
     ):
         if session_factory is None:
             from app.core.database import AsyncSessionLocal
@@ -261,6 +293,7 @@ class IngestionWorker:
         self._processor = processor or process_ingestion_job
         self.concurrency = max(1, concurrency or settings.NEXUSRAG_INGESTION_CONCURRENCY)
         self.worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
+        self._alive_file = alive_file  # touched while the worker runs, for Docker's health check
         self._wake = asyncio.Event()
         self._stopping = False
         self._main: asyncio.Task | None = None
@@ -312,6 +345,8 @@ class IngestionWorker:
         last_recovery = 0.0
         while not self._stopping:
             self._wake.clear()
+            if self._alive_file:
+                self._alive_file.touch()
             try:
                 if time.monotonic() - last_recovery > max(10, settings.NEXUSRAG_INGESTION_STALE_SECONDS / 2):
                     await self.recover_stale()
@@ -372,6 +407,7 @@ class IngestionWorker:
         return job
 
     async def _execute(self, job: IngestionJob) -> None:
+        request_id.set(f"job-{job.id}")  # this task only
         heartbeat = asyncio.create_task(self._heartbeat(job.id))
         started = time.monotonic()
         try:

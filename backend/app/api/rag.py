@@ -312,61 +312,33 @@ async def reindex_document(
     db: AsyncSession = Depends(get_db),
     principal: Principal = Depends(get_principal),
 ):
-    """Re-process an existing document through the NexusRAG pipeline."""
+    """Queue a document to be read and indexed again."""
+    from app.services.ingestion_queue import enqueue, get_active_job, upload_path, wake_workers
+
     document = await require_document(db, principal, document_id, "editor")
 
-    from app.services.ingestion_queue import get_active_job, upload_path
-
-    if await get_active_job(db, document_id) is not None or document.status in (
-        DocumentStatus.PROCESSING, DocumentStatus.PARSING, DocumentStatus.INDEXING,
-    ):
+    if await get_active_job(db, document_id) is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Document is currently being processed"
         )
 
-    file_path = upload_path(document.filename)
-
-    if not file_path.exists():
+    if not upload_path(document.filename).exists():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Document file not found on disk"
         )
 
-    rag_service = get_rag_service(db, document.workspace_id)
-
-    # Delete existing data first
-    try:
-        await rag_service.delete_document(document_id)
-    except Exception as e:
-        logging.getLogger(__name__).warning(f"Failed to delete old data for reindex: {e}")
-
-    # Reset document metadata
-    document.status = DocumentStatus.PENDING
-    document.chunk_count = 0
-    document.markdown_content = None
-    document.image_count = 0
-    document.table_count = 0
-    document.parser_version = None
-    document.error_message = None
+    job, _ = await enqueue(db, document, kind=JobKind.REINDEX)
     await db.commit()
+    wake_workers()
 
-    try:
-        chunk_count = await rag_service.process_document(
-            document_id=document_id,
-            file_path=str(file_path)
-        )
-        return DocumentProcessResponse(
-            document_id=document_id,
-            status=DocumentStatus.INDEXED.value,
-            chunk_count=chunk_count,
-            message=f"Re-indexed with NexusRAG: {chunk_count} chunks created"
-        )
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to reindex document: {str(e)}"
-        )
+    return DocumentProcessResponse(
+        document_id=document_id,
+        status="processing",
+        chunk_count=0,
+        message=f"Reindexing queued (job {job.id})."
+    )
 
 
 @router.post("/reindex-workspace/{workspace_id}")
@@ -383,39 +355,11 @@ async def reindex_workspace(
     """
     await verify_workspace_access(workspace_id, db, principal, "editor")
 
-    # Find all documents in this workspace
-    result = await db.execute(
-        select(Document).where(
-            Document.workspace_id == workspace_id,
-            Document.status.notin_([
-                DocumentStatus.PROCESSING,
-                DocumentStatus.PARSING,
-                DocumentStatus.INDEXING,
-            ]),
-        )
-    )
-    documents = list(result.scalars().all())
+    from app.services.ingestion_queue import enqueue_workspace_reindex, wake_workers
 
-    if not documents:
+    doc_ids = await enqueue_workspace_reindex(db, workspace_id)
+    if not doc_ids:
         return {"message": "No documents to reindex", "document_count": 0}
-
-    # Delete old vector collection (required when embedding dimensions change)
-    try:
-        from app.services.vector_store import get_vector_store
-        vs = get_vector_store(workspace_id)
-        vs.delete_collection()
-        logger.info(f"Deleted old vector collection for workspace {workspace_id}")
-    except Exception as e:
-        logger.warning(f"Failed to delete old collection: {e}")
-
-    from app.services.ingestion_queue import enqueue, wake_workers
-
-    doc_ids: list[int] = []
-    for doc in documents:
-        job, created = await enqueue(db, doc, kind=JobKind.REINDEX)
-        if created:
-            doc_ids.append(doc.id)
-    await db.commit()
     wake_workers()
 
     return {

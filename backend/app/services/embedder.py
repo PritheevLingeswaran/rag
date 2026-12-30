@@ -74,9 +74,9 @@ class EmbeddingService:
     @property
     def dimension(self) -> int:
         """Return the embedding dimension size."""
-        if self._model is not None:
-            return self._model.get_sentence_embedding_dimension()
-        return self._KNOWN_DIMS.get(self.model_name, 1024)
+        if self._model is None and self.model_name in self._KNOWN_DIMS:
+            return self._KNOWN_DIMS[self.model_name]
+        return self.model.get_sentence_embedding_dimension()
 
     def embed_text(self, text: str) -> list[float]:
         """Generate embedding for a single text."""

@@ -40,6 +40,10 @@ def get_chroma_client() -> chromadb.HttpClient:
     return _chroma_client
 
 
+class EmbeddingModelChanged(Exception):
+    """The workspace's vectors were made by another embedding model."""
+
+
 class VectorStore:
     """
     Vector store service for managing document embeddings in ChromaDB.
@@ -64,17 +68,15 @@ class VectorStore:
             )
         return self._collection
 
-    def _recreate_collection(self) -> None:
-        """Delete and recreate the collection (resets cached reference)."""
-        client = get_chroma_client()
-        try:
-            client.delete_collection(self.collection_name)
-            logger.info(f"Deleted collection {self.collection_name} for dimension migration")
-        except Exception:
-            pass
-        self._collection = None
-        # Force re-creation
-        _ = self.collection
+    def check_dimension(self, dimension: int) -> None:
+        """Raise :class:`EmbeddingModelChanged` if the stored vectors were made
+        by a model with another vector size."""
+        stored = self.collection.get(limit=1, include=["embeddings"])["embeddings"]
+        if stored is not None and len(stored) and len(stored[0]) != dimension:
+            raise EmbeddingModelChanged(
+                "The search model setting (NEXUSRAG_EMBEDDING_MODEL) was changed and no longer fits this "
+                "workspace's search data. Nothing was deleted. Change the setting back, or rebuild the "
+                "search data with: python -m app.reindex")
 
     def add_documents(
         self,
@@ -83,39 +85,16 @@ class VectorStore:
         documents: Sequence[str],
         metadatas: Sequence[dict] | None = None
     ) -> None:
-        """
-        Add documents with their embeddings to the collection.
-        Auto-handles dimension mismatch: if the collection was created with
-        a different embedding dimension, it is deleted and recreated.
-        """
+        """Add documents with their embeddings to the collection."""
         if not ids:
             return
 
-        try:
-            self.collection.add(
-                ids=list(ids),
-                embeddings=list(embeddings),
-                documents=list(documents),
-                metadatas=list(metadatas) if metadatas else None
-            )
-        except Exception as e:
-            error_msg = str(e).lower()
-            if "dimension" in error_msg:
-                # Dimension mismatch — collection was created with old embedding model
-                logger.warning(
-                    f"Dimension mismatch in {self.collection_name}: {e}. "
-                    f"Recreating collection for new embedding model."
-                )
-                self._recreate_collection()
-                # Retry with fresh collection
-                self.collection.add(
-                    ids=list(ids),
-                    embeddings=list(embeddings),
-                    documents=list(documents),
-                    metadatas=list(metadatas) if metadatas else None
-                )
-            else:
-                raise
+        self.collection.add(
+            ids=list(ids),
+            embeddings=list(embeddings),
+            documents=list(documents),
+            metadatas=list(metadatas) if metadatas else None
+        )
 
         logger.info(f"Added {len(ids)} documents to collection {self.collection_name}")
 

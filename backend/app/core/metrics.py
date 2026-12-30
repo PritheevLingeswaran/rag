@@ -5,6 +5,7 @@ containers on the internal network (and this computer) can read it.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import shutil
 import time
@@ -15,6 +16,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, ge
 from sqlalchemy import text
 
 from app.core.config import settings
+from app.core.logs import PROBES
 
 logger = logging.getLogger(__name__)
 router = APIRouter(include_in_schema=False)
@@ -63,7 +65,7 @@ class MetricsMiddleware:
         finally:
             # The template ("/chat/{id}"), not the address: ids would make a series each.
             route = getattr(scope.get("route"), "path", None) or "other"
-            if route not in ("/health", "/ready", "/metrics"):
+            if route not in PROBES:
                 REQUESTS.labels(scope["method"], route, str(status)).inc()
                 SECONDS.labels(route).observe(time.monotonic() - started)
 
@@ -73,7 +75,10 @@ async def _read_database() -> None:
     async with engine.connect() as conn:
         for gauge, sql in (
             (DOCUMENTS, "SELECT status::text, count(*) FROM documents GROUP BY 1"),
-            (JOBS, "SELECT status, count(*) FROM ingestion_jobs WHERE status IN ('queued', 'running') GROUP BY 1"),
+            # "stuck": the worker that ran it is gone; the next worker takes it over
+            (JOBS, "SELECT CASE WHEN status = 'running' AND coalesce(heartbeat_at, started_at) "
+                   "< now() AT TIME ZONE 'utc' - interval '2 minutes' THEN 'stuck' ELSE status END, count(*) "
+                   "FROM ingestion_jobs WHERE status IN ('queued', 'running') GROUP BY 1"),
         ):
             gauge.clear()
             for status, n in await conn.execute(text(sql)):
@@ -95,6 +100,20 @@ async def _read_chroma() -> None:
         r.raise_for_status()
 
 
+async def _ping_database() -> None:
+    from app.core.database import engine
+    async with engine.connect() as conn:
+        await conn.execute(text("SELECT 1"))
+
+
+async def dependencies_down() -> list[str]:
+    """Names of the databases that do not answer within three seconds."""
+    checks = {"database": _ping_database, "chromadb": _read_chroma}
+    results = await asyncio.gather(*(asyncio.wait_for(check(), 3) for check in checks.values()),
+                                   return_exceptions=True)
+    return [name for name, result in zip(checks, results) if isinstance(result, Exception)]
+
+
 @router.get("/metrics")
 async def metrics() -> Response:
     for name, check in (("database", _read_database), ("chromadb", _read_chroma)):
@@ -102,7 +121,7 @@ async def metrics() -> Response:
             await check()
             UP.labels(name).set(1)
         except Exception as e:  # noqa: BLE001 - "down" is the answer, not a failure of this page
-            logger.warning("%s does not answer: %s", name, e)
+            logger.warning("%s does not answer: %r", name, e)
             UP.labels(name).set(0)
     disk = shutil.disk_usage(settings.BASE_DIR)
     DISK_FREE.set(disk.free / disk.total)
