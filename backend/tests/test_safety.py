@@ -1,6 +1,9 @@
 """Security tests: injection fencing, redaction, answer sanitising, HTTP
 middleware (auth, rate limit, headers), upload validation, and the agent with
 file tools (search modes) under adversarial content."""
+import io
+import zipfile
+
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -186,6 +189,39 @@ def test_safe_filename_length():
 ])
 def test_content_mismatch(ext, content, ok):
     assert (content_mismatch(ext, content) is None) is ok
+
+
+def _zip(entries: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, data in entries.items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+def test_a_small_office_file_that_unpacks_to_a_huge_one_is_refused(monkeypatch):
+    from app.api import documents
+    monkeypatch.setattr(documents, "MAX_UNPACKED_SIZE", 1_000_000)
+    bomb = _zip({"word/document.xml": b"0" * 900_000, "word/media/a.xml": b"0" * 200_000})
+    assert len(bomb) < 5_000
+    for ext in (".docx", ".pptx", ".xlsx", ".epub"):
+        assert "too large once unpacked" in content_mismatch(ext, bomb)
+        assert content_mismatch(ext, _zip({"word/document.xml": b"0" * 900_000})) is None
+    monkeypatch.setattr(documents, "MAX_ZIP_ENTRIES", 3)
+    assert "too large once unpacked" in content_mismatch(".xlsx", _zip({str(i): b"" for i in range(4)}))
+
+
+def test_python_never_unpacks_more_than_an_entry_states():
+    """The check above adds up the sizes the file states about itself."""
+    raw = _zip({"a": b"0" * 1_000_000})
+    lying = raw.replace((1_000_000).to_bytes(4, "little"), (10).to_bytes(4, "little"))
+    assert lying != raw
+    with zipfile.ZipFile(io.BytesIO(lying)) as zf, zf.open("a") as f:
+        try:
+            got = len(f.read())
+        except zipfile.BadZipFile:  # the checksum of the cut text is wrong
+            got = 0
+    assert got <= 10
 
 
 # -- agent with file tools under adversarial content ----------------------------------------

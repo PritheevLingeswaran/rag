@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -328,6 +328,9 @@ class FakeRAG:
         self.deleted: list[int] = []
         self.processed: list[tuple[int, str]] = []
 
+    def check_index(self):
+        return None
+
     async def delete_document(self, document_id):
         self.deleted.append(document_id)
 
@@ -382,6 +385,48 @@ async def test_default_processor_missing_file_fails_permanently(sf, uploads, fak
     job = await get_job(sf, job_id)
     assert job.status == "failed" and job.attempts == 1
     assert fake_rag == []
+
+
+async def test_a_changed_embedding_model_fails_the_job_and_deletes_nothing(sf, uploads, fake_rag, monkeypatch):
+    from app.services.vector_store import EmbeddingModelChanged
+
+    def changed(self):
+        raise EmbeddingModelChanged("Change the setting back")
+
+    monkeypatch.setattr(FakeRAG, "check_index", changed)
+    (doc_id,) = await make_docs(sf, uploads=uploads)
+    (job_id,) = await enqueue_ids(sf, [doc_id], kind=JobKind.REINDEX)
+    await iq.IngestionWorker(sf).run_until_idle()
+    job = await get_job(sf, job_id)
+    assert job.status == "failed" and job.attempts == 1  # trying again would not help
+    assert fake_rag[0].deleted == [] and fake_rag[0].processed == []
+    assert (await get_doc(sf, doc_id)).error_message == "Change the setting back"
+
+
+async def test_the_worker_shows_that_it_is_alive(sf, tmp_path):
+    worker = iq.IngestionWorker(sf, Processor(), alive_file=tmp_path / "alive")
+    worker.start()
+    await asyncio.sleep(0.2)
+    await worker.stop()
+    assert (tmp_path / "alive").exists()
+
+
+async def test_jobs_of_a_dead_worker_are_counted_as_stuck(sf, monkeypatch):
+    from prometheus_client import REGISTRY
+
+    from app.core import database, metrics
+    old, new = await make_docs(sf, n=2)
+    jobs = await enqueue_ids(sf, [old, new])
+    async with sf() as db:
+        for job_id, age in zip(jobs, (10, 0)):
+            job = await db.get(IngestionJob, job_id)
+            job.status = "running"
+            job.heartbeat_at = datetime.utcnow() - timedelta(minutes=age)
+        await db.commit()
+    monkeypatch.setattr(database, "engine", sf.kw["bind"])
+    await metrics._read_database()
+    assert REGISTRY.get_sample_value("smartrag_ingestion_jobs", {"status": "stuck"}) == 1
+    assert REGISTRY.get_sample_value("smartrag_ingestion_jobs", {"status": "running"}) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -447,14 +492,42 @@ async def test_process_batch_endpoint(client, sf, uploads):
     assert r.json()["accepted"] == [] and r.json()["skipped"] == [a]
 
 
+async def test_reindex_endpoint_queues_instead_of_working_in_the_request(client, sf, uploads):
+    (doc_id,) = await make_docs(sf, uploads=uploads)
+    r = await client.post(f"/api/v1/rag/reindex/{doc_id}")
+    assert r.status_code == 200 and r.json()["status"] == "processing", r.text
+    r = await client.get("/api/v1/rag/jobs", params={"status": "queued"})
+    assert [(j["document_id"], j["kind"]) for j in r.json()["jobs"]] == [(doc_id, "reindex")]
+    assert (await client.post(f"/api/v1/rag/reindex/{doc_id}")).status_code == 400
+
+
+async def test_reindex_command_queues_the_chosen_workspaces(sf, uploads, monkeypatch, capsys):
+    from app import reindex
+    from app.services import vector_store as vs
+    monkeypatch.setattr(vs, "get_vector_store", lambda ws: MagicMock())
+    monkeypatch.setattr(reindex, "AsyncSessionLocal", sf)
+    monkeypatch.setattr(reindex, "engine", MagicMock(dispose=AsyncMock()))
+    (one,), (two,) = await make_docs(sf, uploads=uploads), await make_docs(sf, uploads=uploads)
+    ws_two = (await get_doc(sf, two)).workspace_id
+    await reindex.main([ws_two])
+    async with sf() as db:
+        assert (await db.execute(select(IngestionJob.document_id))).scalars().all() == [two]
+    await reindex.main([])  # all; the one already waiting is left alone
+    async with sf() as db:
+        assert set((await db.execute(select(IngestionJob.document_id))).scalars()) == {one, two}
+
+
 async def test_reindex_workspace_endpoint_queues_reindex_jobs(client, sf, uploads, monkeypatch):
     import app.services.vector_store as vs
     monkeypatch.setattr(vs, "get_vector_store", lambda ws: MagicMock())
     doc_ids = await make_docs(sf, n=2, uploads=uploads)
     ws_id = (await get_doc(sf, doc_ids[0])).workspace_id
+    graph = settings.BASE_DIR / "data" / "lightrag" / f"kb_{ws_id}"
+    graph.mkdir(parents=True)
 
     r = await client.post(f"/api/v1/rag/reindex-workspace/{ws_id}")
     assert r.status_code == 200, r.text
+    assert not graph.exists()  # rebuilt with the vectors
     assert sorted(r.json()["document_ids"]) == sorted(doc_ids)
 
     r = await client.get("/api/v1/rag/jobs", params={"workspace_id": ws_id, "status": "queued"})

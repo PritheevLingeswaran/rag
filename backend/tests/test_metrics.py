@@ -25,13 +25,15 @@ async def test_requests_are_counted_by_route_template_and_metrics_survive_a_dead
     async def thing(n: int):
         return n
 
+    unknown = {"method": "GET", "route": "other", "status": "404"}
+    before = value("smartrag_http_requests_total", **unknown)  # other tests ask for unknown pages too
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://t") as c:
         await c.get("/thing/1")
         await c.get("/thing/2")
         await c.get("/nowhere/secret-id")
         body = await c.get("/metrics")
     assert value("smartrag_http_requests_total", method="GET", route="/thing/{n}", status="200") == 2
-    assert value("smartrag_http_requests_total", method="GET", route="other", status="404") == 1
+    assert value("smartrag_http_requests_total", **unknown) == before + 1
     assert body.status_code == 200 and "secret-id" not in body.text
     assert value("smartrag_dependency_up", name="database") == 0
 

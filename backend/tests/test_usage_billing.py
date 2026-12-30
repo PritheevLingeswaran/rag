@@ -556,6 +556,9 @@ async def test_ingestion_is_charged_to_uploader_and_workspace(env, monkeypatch):
     calls = {"n": 0}
 
     class Rag:
+        def check_index(self):
+            return None
+
         async def process_document(self, document_id, path):
             calls["n"] += 1
             rec(LLMUsage(provider="anthropic", model="claude-haiku-5-5", input_tokens=40_000, output_tokens=2_000))
@@ -605,6 +608,9 @@ async def test_ingestion_without_model_calls_is_not_charged(env, monkeypatch):
     ws = await _workspace(env, "alice", "ingest-free")
 
     class Rag:
+        def check_index(self):
+            return None
+
         async def process_document(self, document_id, path):
             return None
 

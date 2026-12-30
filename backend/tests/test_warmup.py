@@ -115,6 +115,9 @@ def test_the_reranker_is_constructed_once_under_concurrent_first_use(monkeypatch
 
     monkeypatch.setitem(sys.modules, "sentence_transformers",
                         types.SimpleNamespace(CrossEncoder=SlowCrossEncoder))
+    nn = types.SimpleNamespace(Sigmoid=object)  # torch is not in requirements-test.txt
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(nn=nn))
+    monkeypatch.setitem(sys.modules, "torch.nn", nn)
     svc = reranker.RerankerService("fake/model")
     got = []
     threads = [threading.Thread(target=lambda: got.append(svc.model)) for _ in range(4)]
