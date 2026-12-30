@@ -21,6 +21,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing in .env - run ops/init-env.sh}
       POSTGRES_DB: nexusrag
+    networks: [data]
     volumes:
       - nexusrag_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -31,8 +32,11 @@ services:
 
   chromadb:
     <<: *common
-    # Has no login of its own: keep it off every network but this one.
+    # Has no login, and known security holes without a fix: only the services on
+    # the "data" network can reach it, and it cannot reach the internet.
     image: chromadb/chroma@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
+    networks: [data]
+    cap_drop: [ALL]
     volumes:
       # ChromaDB 1.x stores its data in /data, not /chroma/chroma
       - nexusrag_chroma_data:/data
@@ -51,6 +55,7 @@ services:
         condition: service_healthy
       chromadb:
         condition: service_started
+    networks: [default, data]
     env_file: .env
     environment:
       # Override for Docker internal networking
@@ -135,6 +140,7 @@ services:
   backup:
     <<: *common
     build: ./ops/backup
+    networks: [data]
     depends_on:
       postgres:
         condition: service_healthy
@@ -199,6 +205,11 @@ services:
       - nexusrag_grafana:/var/lib/grafana
     cap_drop: [ALL]
     mem_limit: 768m
+
+networks:
+  # The databases: no way in or out except through the services that join both
+  data:
+    internal: true
 
 volumes:
   nexusrag_postgres_data:
