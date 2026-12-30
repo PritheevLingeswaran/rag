@@ -40,8 +40,9 @@ services:
       - IS_PERSISTENT=TRUE
       - ANONYMIZED_TELEMETRY=FALSE
 
-  backend:
+  backend: &backend
     <<: *common
+    image: ${COMPOSE_PROJECT_NAME:-smart-rag}-backend
     build:
       context: .
       dockerfile: Dockerfile.backend
@@ -57,6 +58,8 @@ services:
       CHROMA_HOST: chromadb
       CHROMA_PORT: 8000
       NEXUSRAG_BACKUP_STATUS_FILE: /backup-status/last_success
+      # The "worker" below reads the documents, so a bad file cannot stop the chat
+      NEXUSRAG_INGESTION_WORKER_ENABLED: "false"
     volumes:
       - nexusrag_uploads:/app/backend/uploads
       - nexusrag_data:/app/backend/data
@@ -64,16 +67,34 @@ services:
       - nexusrag_models:/models
       - nexusrag_backup_status:/backup-status:ro
     cap_drop: [ALL]
-    mem_limit: ${BACKEND_MEMORY:-6g}
+    mem_limit: ${BACKEND_MEMORY:-3g}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
+      interval: 15s
+      timeout: 10s
+      retries: 4
+      start_period: 90s
+      start_interval: 3s
     # Needed on Linux so Ollama (on host) is reachable at host.docker.internal
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  # Reads and indexes uploaded documents. Same program as the backend.
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker", "--alive-file", "/tmp/alive"]
+    depends_on:
+      backend:
+        # it creates and updates the database tables
+        condition: service_healthy
+    mem_limit: ${WORKER_MEMORY:-4g}
+    # When both are busy, the chat gets four times as much processor time
+    cpu_shares: 256
+    healthcheck:
+      test: ["CMD-SHELL", "[ $$(( $$(date +%s) - $$(stat -c %Y /tmp/alive) )) -lt 120 ]"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
 
   mcp-server:
     <<: *common
