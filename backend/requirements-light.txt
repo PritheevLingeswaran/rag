@@ -1,0 +1,26 @@
+# The light version (Dockerfile.light): no local AI models, no ChromaDB.
+# Exact versions: pip install -r requirements-light.txt -c requirements.lock
+fastapi
+uvicorn[standard]
+python-multipart
+sqlalchemy[asyncio]
+asyncpg
+psycopg[binary]==3.3.11      # vectors in Postgres (services/pg_vector_store.py)
+alembic
+pydantic
+pydantic-settings
+python-dotenv
+httpx
+aiofiles
+PyJWT[crypto]
+cryptography
+google-genai
+anthropic
+mcp
+prometheus-client
+langchain-text-splitters
+numpy
+networkx
+Pillow
+openpyxl
+pypdf==7.4.2                 # text of PDFs (document_parser/light_parser.py)
