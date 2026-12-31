@@ -1,5 +1,5 @@
 /**
- * Feature flag for the v2 UI (docs/design/07_BUILD.md).
+ * Feature flag for the v2 UI.
  *
  * On by default.
  *   ?ui=classic   use the classic UI in this browser (kept in localStorage)
