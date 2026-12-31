@@ -86,6 +86,7 @@ jobs:
         run: |
           sh ops/init-env.sh
           docker compose config --quiet
+          docker build --check -f Dockerfile.light .
           DOMAIN=example.com docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
           docker run --rm --entrypoint promtool -v "$PWD/ops/monitoring:/m:ro" prom/prometheus:v3.17.0 check rules /m/alerts.yml
           shellcheck -S warning ops/init-env.sh ops/backup/backup.sh
