@@ -7,6 +7,7 @@ import {
   Pencil, Search, Sparkles, Table2, Upload,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useGuest } from "@/stores/authStore";
 import { BudgetBanner, useBudgetBanner } from "./Budget";
 import { ContextMeterButton } from "./ContextMeter";
 import { useUi } from "./prefs";
@@ -190,6 +191,7 @@ export function ChatPage({ ws, chatId }: { ws: number; chatId: number | null }) 
   const latest = last?.role === "assistant" ? last : undefined;
   const showFollowups = useUi("followups");
   const tabComplete = useUi("tab_complete");
+  const guest = useGuest();
   const skillOffers = useUi("skill_offers");
   const followups = useFollowups(ws, showFollowups ? latest : undefined);
   const isNew = !chatId && !live;
@@ -300,7 +302,7 @@ export function ChatPage({ ws, chatId }: { ws: number; chatId: number | null }) 
             {messages.map((m, i) =>
               m.role === "user" ? (
                 <div key={m.key} className="mu">
-                  {!m.error && m.content.trim() && <SaveToggle ws={ws} text={m.content} />}
+                  {!m.error && m.content.trim() && !guest && <SaveToggle ws={ws} text={m.content} />}
                   <div className="bubble"><UserText text={m.content} /></div>
                 </div>
               ) : (
@@ -332,6 +334,7 @@ export function DocumentsPage({ ws, selected, onSelect }: { ws: number; selected
   const upload = useUpload(ws);
   const rename = useRenameDocument(ws);
   const input = useRef<HTMLInputElement>(null);
+  const guest = useGuest();
   const [q, setQ] = useState("");
   const [renaming, setRenaming] = useState<V2DocumentInfo | null>(null);
   const all = docs.data ?? [];
@@ -354,9 +357,11 @@ export function DocumentsPage({ ws, selected, onSelect }: { ws: number; selected
           <div className="row">
             <h1 className="ph1">Documents</h1>
             <span className="grow" />
-            <button className="btn lg pri" onClick={() => input.current?.click()} disabled={upload.isPending}>
-              <Ic icon={Upload} />Upload documents
-            </button>
+            {!guest && (
+              <button className="btn lg pri" onClick={() => input.current?.click()} disabled={upload.isPending}>
+                <Ic icon={Upload} />Upload documents
+              </button>
+            )}
             <input ref={input} type="file" multiple hidden accept={ACCEPT} onChange={(e) => (add(Array.from(e.target.files ?? [])), (e.target.value = ""))} />
           </div>
           <p className="t2" style={{ marginTop: 4 }}>Answers in this workspace come only from documents marked Ready.</p>
@@ -402,10 +407,12 @@ export function DocumentsPage({ ws, selected, onSelect }: { ws: number; selected
                     <td className="num t2 nw">{d.page_count ? `${d.page_count} page${d.page_count === 1 ? "" : "s"}` : "—"}</td>
                     <td className="t2 nw">{when(d.created_at)}</td>
                     <td onClick={(e) => e.stopPropagation()}>
-                      <MenuButton className="ib cp" label={`More for ${d.display_name}`} align="right" width={180}
-                        items={[{ label: "Rename", icon: Pencil, onSelect: () => setRenaming(d) }]}>
-                        <Ic icon={MoreHorizontal} />
-                      </MenuButton>
+                      {!guest && (
+                        <MenuButton className="ib cp" label={`More for ${d.display_name}`} align="right" width={180}
+                          items={[{ label: "Rename", icon: Pencil, onSelect: () => setRenaming(d) }]}>
+                          <Ic icon={MoreHorizontal} />
+                        </MenuButton>
+                      )}
                     </td>
                   </tr>
                 ))}

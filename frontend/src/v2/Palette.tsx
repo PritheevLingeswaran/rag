@@ -4,6 +4,7 @@ import { plainText } from "./markdown";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bookmark, FileText, Folder, Moon, MessageSquare, Plus, Repeat, Search, Upload } from "lucide-react";
+import { useGuest } from "@/stores/authStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { useChats, useDocuments, useMarkPromptUsed, usePromptLibrary, useWorkspaceList } from "./data";
 import { useDraft } from "./library";
@@ -22,6 +23,7 @@ interface Cmd {
 
 export function Palette({ ws, onClose, onOpenDoc }: { ws: number | null; onClose: () => void; onOpenDoc: (id: number) => void }) {
   const nav = useNavigate();
+  const guest = useGuest();
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
   const chats = useChats(ws);
   const docs = useDocuments(ws);
@@ -48,11 +50,11 @@ export function Palette({ ws, onClose, onOpenDoc }: { ws: number | null; onClose
     for (const w of wsList.data ?? []) out.push({ g: "Workspaces", icon: Folder, t: w.name, m: `${w.document_count} documents`, run: go(`/w/${w.id}`) });
     if (ws) {
       out.push({ g: "Actions", icon: Plus, t: "New chat", m: shortcut("O", true), run: go(`/w/${ws}`) });
-      out.push({ g: "Actions", icon: Upload, t: "Upload documents", m: "", run: go(`/w/${ws}/documents`) });
+      if (!guest) out.push({ g: "Actions", icon: Upload, t: "Upload documents", m: "", run: go(`/w/${ws}/documents`) });
     }
     out.push({ g: "Actions", icon: Moon, t: "Switch theme", m: "", run: toggleTheme });
     return out;
-  }, [chats.data, docs.data, wsList.data, lib.data, ws, nav, onOpenDoc, toggleTheme, put, used]);
+  }, [chats.data, docs.data, wsList.data, lib.data, ws, nav, onOpenDoc, toggleTheme, put, used, guest]);
 
   const list = useMemo(() => {
     const v = q.trim().toLowerCase();

@@ -20,6 +20,8 @@ export interface AuthConfig {
   mode: "none" | "required";
   signup: boolean;
   first_user: boolean;
+  /** visitors may try the app without an account */
+  demo?: boolean;
   oidc: { enabled: boolean; name: string };
 }
 
@@ -96,6 +98,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ token: null, user: null });
   },
 }));
+
+/** A visitor of the public demo: reads and asks, changes nothing. */
+export const useGuest = () => useAuthStore((s) => s.user?.auth_provider === "demo");
 
 /** Called by the API client on a 401. */
 export function handleUnauthorized() {

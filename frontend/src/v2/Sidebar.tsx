@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { useAuthStore } from "@/stores/authStore";
+import { useAuthStore, useGuest } from "@/stores/authStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 import type { KnowledgeBase } from "@/types";
 import { qk, useChats, useDeleteChat, useDocuments, useRenameChat, useWorkspaceList } from "./data";
@@ -36,8 +36,8 @@ function useAccountItems(): (MenuItem | "sep")[] {
   const nav = useNavigate();
   const items: (MenuItem | "sep")[] = [
     { label: theme === "dark" ? "Light theme" : "Dark theme", icon: theme === "dark" ? Sun : Moon, onSelect: () => setTheme(theme === "dark" ? "light" : "dark") },
-    { label: "Switch to classic UI", icon: LayoutGrid, onSelect: () => switchUi(false) },
   ];
+  if (user?.auth_provider !== "demo") items.push({ label: "Switch to classic UI", icon: LayoutGrid, onSelect: () => switchUi(false) });
   if (user?.is_admin) items.push({ label: "Admin", icon: Shield, onSelect: () => nav("/admin") });
   if (config?.mode === "required") items.push("sep", { label: "Sign out", icon: LogOut, onSelect: clear });
   return items;
@@ -148,6 +148,7 @@ export function Sidebar({
   onCollapse: () => void; onExpand: () => void; onSearch: () => void;
 }) {
   const nav = useNavigate();
+  const guest = useGuest(); // the demo leaves out what a visitor cannot use
   const wsList = useWorkspaceList();
   const chats = useChats(ws);
   const docs = useDocuments(ws);
@@ -176,13 +177,17 @@ export function Sidebar({
         <button className="newm" onClick={() => nav(`/w/${ws}`)} title={`New chat (${shortcut("O", true)})`} aria-label="New chat"><Ic icon={Plus} /></button>
         <button className="nav" onClick={onSearch} title={`Search (${shortcut("K")})`} aria-label="Search"><Ic icon={Search} /></button>
         <button className={`nav ${section === "documents" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/documents`)} title="Documents" aria-label="Documents"><Ic icon={FileText} /></button>
-        <button className={`nav ${section === "prompts" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/prompts`)} title="Prompts" aria-label="Prompts"><Ic icon={Bookmark} /></button>
-        <button className={`nav ${section === "skills" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/skills`)} title="Skills" aria-label="Skills"><Ic icon={Sparkles} /></button>
-        <button className={`nav ${section === "tools" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/tools`)} title="Connected tools" aria-label="Connected tools"><Ic icon={Plug} /></button>
-        <button className={`nav ${section === "marketplace" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/marketplace`)} title="Marketplace" aria-label="Marketplace"><Ic icon={Store} /></button>
+        {!guest && (
+          <>
+            <button className={`nav ${section === "prompts" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/prompts`)} title="Prompts" aria-label="Prompts"><Ic icon={Bookmark} /></button>
+            <button className={`nav ${section === "skills" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/skills`)} title="Skills" aria-label="Skills"><Ic icon={Sparkles} /></button>
+            <button className={`nav ${section === "tools" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/tools`)} title="Connected tools" aria-label="Connected tools"><Ic icon={Plug} /></button>
+            <button className={`nav ${section === "marketplace" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/marketplace`)} title="Marketplace" aria-label="Marketplace"><Ic icon={Store} /></button>
+          </>
+        )}
         <button className={`nav ${section === "c" ? "on" : ""}`} onClick={onExpand} title="Chats" aria-label="Chats"><Ic icon={MessageSquare} /></button>
         <div className="grow" />
-        <button className={`nav ${section === "settings" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/settings`)} title="Settings" aria-label="Settings"><Ic icon={Settings} /></button>
+        {!guest && <button className={`nav ${section === "settings" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/settings`)} title="Settings" aria-label="Settings"><Ic icon={Settings} /></button>}
         <AccountButton mini />
         {newWorkspace}
       </aside>
@@ -191,8 +196,7 @@ export function Sidebar({
 
   const wsItems: (MenuItem | "sep")[] = [
     ...(wsList.data ?? []).map((w) => ({ label: w.name, icon: Folder, on: w.id === ws, onSelect: () => nav(`/w/${w.id}`) })),
-    "sep",
-    { label: "New workspace", icon: Plus, onSelect: () => setNewWs(true) },
+    ...(guest ? [] : ["sep" as const, { label: "New workspace", icon: Plus, onSelect: () => setNewWs(true) }]),
   ];
 
   return (
@@ -217,18 +221,22 @@ export function Sidebar({
           {docCount}
         </span>
       </button>
-      <button className={`nav ${section === "prompts" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/prompts`)}>
-        <Ic icon={Bookmark} />Prompts
-      </button>
-      <button className={`nav ${section === "skills" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/skills`)}>
-        <Ic icon={Sparkles} />Skills
-      </button>
-      <button className={`nav ${section === "tools" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/tools`)}>
-        <Ic icon={Plug} />Connected tools
-      </button>
-      <button className={`nav ${section === "marketplace" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/marketplace`)}>
-        <Ic icon={Store} />Marketplace
-      </button>
+      {!guest && (
+        <>
+          <button className={`nav ${section === "prompts" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/prompts`)}>
+            <Ic icon={Bookmark} />Prompts
+          </button>
+          <button className={`nav ${section === "skills" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/skills`)}>
+            <Ic icon={Sparkles} />Skills
+          </button>
+          <button className={`nav ${section === "tools" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/tools`)}>
+            <Ic icon={Plug} />Connected tools
+          </button>
+          <button className={`nav ${section === "marketplace" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/marketplace`)}>
+            <Ic icon={Store} />Marketplace
+          </button>
+        </>
+      )}
       <div className="list">
         {grouped.length === 0 ? (
           <>
@@ -244,7 +252,7 @@ export function Sidebar({
           ))
         )}
       </div>
-      <button className={`nav ${section === "settings" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/settings`)}><Ic icon={Settings} />Settings</button>
+      {!guest && <button className={`nav ${section === "settings" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/settings`)}><Ic icon={Settings} />Settings</button>}
       <AccountButton mini={false} />
       {newWorkspace}
     </aside>

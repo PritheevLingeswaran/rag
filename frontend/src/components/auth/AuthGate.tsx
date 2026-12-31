@@ -96,6 +96,48 @@ function LoginScreen({
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
+  const [owner, setOwner] = useState(false);
+
+  const tryDemo = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onSession(await api.post<SessionOut>("/auth/demo"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The demo could not be started");
+      setBusy(false);
+    }
+  };
+
+  if (config.demo && !owner) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-background p-6">
+        <div className="w-full max-w-md text-center space-y-6">
+          <div className="flex justify-center text-primary"><Mark size={48} /></div>
+          <div className="space-y-3">
+            <h1 className="text-3xl font-semibold tracking-tight">Ask your documents</h1>
+            <p className="text-muted-foreground">
+              smart-rag reads documents and answers questions about them. Every answer links to the passage it comes from.
+            </p>
+          </div>
+          <div className="space-y-3">
+            <Button size="lg" className="w-full rounded-full" onClick={tryDemo} disabled={busy}>
+              {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Try the demo
+            </Button>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <p className="text-sm text-muted-foreground">
+              No sign-up. The sample companies are made up, and your chat is deleted after a day.
+              Questions are sent to Google Gemini, so please don&apos;t type anything private.
+            </p>
+          </div>
+          <button className="text-sm text-muted-foreground underline underline-offset-4" onClick={() => setOwner(true)}>
+            Owner sign-in
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

@@ -13,6 +13,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import { BookOpen, ChevronDown, Eye, ListTree, Plus, Send, Sparkles, Square, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { completionFor } from "./complete";
+import { useGuest } from "@/stores/authStore";
 import { type Skill, useSkills, useUpload } from "./data";
 import { useDraft } from "./library";
 import { Ic, MenuButton } from "./ui";
@@ -115,6 +116,7 @@ export function Composer({
   const ta = useRef<HTMLTextAreaElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const upload = useUpload(ws);
+  const guest = useGuest();
   const skillList = useSkills(ws);
   const skills = useMemo(() => skillList.data?.skills ?? [], [skillList.data]);
   const [sel, setSel] = useState(0);
@@ -367,9 +369,11 @@ export function Composer({
         )}
       </div>
       <div className="cbar">
-        <button className="ib" title="Add files" aria-label="Add files" onClick={() => file.current?.click()} disabled={upload.isPending}>
-          <Ic icon={Plus} />
-        </button>
+        {!guest && (
+          <button className="ib" title="Add files" aria-label="Add files" onClick={() => file.current?.click()} disabled={upload.isPending}>
+            <Ic icon={Plus} />
+          </button>
+        )}
         <input
           ref={file}
           type="file"
