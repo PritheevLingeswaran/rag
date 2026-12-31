@@ -463,6 +463,26 @@ async def test_user_cannot_reach_another_users_workspace_on_any_route(env, monke
         assert all(a.actor == ALICE[0] for a in rows)
 
 
+async def test_deleting_a_workspace_deletes_its_uploaded_files_and_no_others(env, tmp_path, monkeypatch):
+    from app.core.config import settings
+    from app.models.document import Document
+    monkeypatch.setattr(settings, "BASE_DIR", tmp_path)
+    (tmp_path / "uploads").mkdir()
+    files = {}
+    for name in ("old", "kept"):
+        ws = await _workspace(env, "alice", name)
+        doc = await _doc(env, ws, "alice")
+        async with env.sf() as db:
+            files[name] = tmp_path / "uploads" / (await db.get(Document, doc)).filename
+        files[name].write_text("private")
+        if name == "old":
+            old = ws
+    assert (await env.client.delete(f"/api/v1/workspaces/{old}", headers=env.h("bob"))).status_code == 404
+    assert files["old"].exists()
+    assert (await env.client.delete(f"/api/v1/workspaces/{old}", headers=env.h("alice"))).status_code == 204
+    assert not files["old"].exists() and files["kept"].exists()
+
+
 async def test_viewer_and_editor_roles(env):
     ws = await _workspace(env, "alice", "team")
     r = await env.client.post(f"/api/v1/workspaces/{ws}/members", json={"email": BOB[0], "role": "viewer"},
