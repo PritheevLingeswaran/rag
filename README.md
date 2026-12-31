@@ -204,7 +204,7 @@ On a 4-core laptop without a graphics card, an answer took about 11 to 20 second
 | `frontend/` | Website (React, TypeScript, Vite) |
 | `mcp-server/` | MCP server for other AI apps (TypeScript) |
 | `ops/` | Passwords, backups, monitoring, https and load test |
-| `docs/` | Guide for real use, and the original design notes |
+| `docs/` | Guide for real use |
 
 To work on the code without rebuilding Docker each time (Python 3.10+, Node.js 18+ and pnpm):
 
