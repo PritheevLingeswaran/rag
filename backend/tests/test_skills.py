@@ -2,8 +2,7 @@
 Skills (F3): the SKILL.md format, the checks, zip import and export, the API
 with its permissions, the agent's use of skills and AI drafts.
 
-Every rule has a test that fails when the rule is removed (see the mutation
-list in docs/design/08_FEATURES.md §6).
+Every rule has a test that fails when the rule is removed.
 """
 from __future__ import annotations
 

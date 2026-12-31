@@ -1,6 +1,5 @@
 """
-Connectors in the organization's catalog and the public MCP Registry (F5,
-docs/design/08_FEATURES.md §8).
+Connectors in the organization's catalog and the public MCP Registry.
 
 * The registry filter, against a reference written separately and a sample
   of the real registry (``eval/golden/mcp_registry_sample.json.gz``).

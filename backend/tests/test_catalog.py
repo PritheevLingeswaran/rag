@@ -1,5 +1,5 @@
 """
-The organization's catalog of skills (F5, docs/design/08_FEATURES.md §8):
+The organization's catalog of skills:
 snapshots and their hash, review, who sees what, install, updates that are
 never applied by themselves, and takedown.
 

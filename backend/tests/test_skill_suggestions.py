@@ -3,8 +3,7 @@ Proactive skill suggestions (08 F3.5): the free filter, reading a wish,
 grouping the same wish, the decision, and the API with its privacy, budget,
 failure and "Not now" rules; drafts made from a suggestion.
 
-Every rule has a test that fails when the rule is removed (see the mutation
-list in docs/design/08_FEATURES.md F3.5).
+Every rule has a test that fails when the rule is removed.
 """
 from __future__ import annotations
 
