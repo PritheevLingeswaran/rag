@@ -15,9 +15,12 @@ venv/
 .DS_Store
 screenlog/
 nexusrag.db
-showcase/demo_nexus_video.mkv
 CLAUDE.md
 
 scripts
 .gstack/
+graft/
+.ruff_cache/
+# results of `python -m evalkit`
+backend/eval/runs/
 backups/
