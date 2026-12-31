@@ -1,0 +1,20 @@
+# The public demo on Render's free plan. Guide: docs/DEMO.md
+services:
+  - type: web
+    name: smart-rag
+    runtime: docker
+    dockerfilePath: ./Dockerfile.light
+    plan: free
+    region: singapore
+    healthCheckPath: /live
+    autoDeployTrigger: "off"   # publish changes with the "Manual Deploy" button
+    envVars:
+      - key: NEXUSRAG_DEMO
+        value: "true"
+      - key: NEXUSRAG_SECRET_KEY
+        generateValue: true
+      # Render asks for these two when the demo is created
+      - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_AI_API_KEY
+        sync: false
