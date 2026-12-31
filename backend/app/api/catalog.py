@@ -1,5 +1,5 @@
 """
-The organization's catalog of skills (F5, docs/design/08_FEATURES.md §8).
+The organization's catalog of skills.
 
 Catalog-wide routes (any signed-in user; review routes need an admin):
 

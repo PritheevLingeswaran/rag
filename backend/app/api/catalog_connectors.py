@@ -1,5 +1,5 @@
 """
-Connectors in the organization's catalog (F5, docs/design/08_FEATURES.md §8).
+Connectors in the organization's catalog.
 
 A connector is a template for an outside MCP server (F4): its address, the
 auth header a workspace must fill in, and the tools an admin saw when they

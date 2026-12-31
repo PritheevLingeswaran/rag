@@ -1,5 +1,5 @@
 """
-The organization's catalog (F5, docs/design/08_FEATURES.md §8).
+The organization's catalog.
 
 One catalog per NexusRAG install; admins review what goes in.
 

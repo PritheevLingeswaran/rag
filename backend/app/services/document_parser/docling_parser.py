@@ -2,8 +2,7 @@
 Docling Document Parser
 =======================
 
-Wraps the existing Docling-based parsing pipeline (formerly in
-``deep_document_parser.py``) behind the ``BaseDocumentParser`` interface.
+The Docling-based parsing pipeline behind the ``BaseDocumentParser`` interface.
 """
 from __future__ import annotations
 

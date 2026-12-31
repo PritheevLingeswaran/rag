@@ -1,6 +1,5 @@
 """
-The public MCP Registry as a source of suggestions for admins (F5,
-docs/design/08_FEATURES.md §8).
+The public MCP Registry as a source of suggestions for admins.
 
 The registry is a list of metadata that nobody reviews for safety
 (https://modelcontextprotocol.io/registry/moderation-policy), so:

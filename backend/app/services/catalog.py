@@ -1,5 +1,5 @@
 """
-The organization's catalog of skills (F5, docs/design/08_FEATURES.md §8):
+The organization's catalog of skills:
 snapshots, their hash and the differences shown before an update.
 
 A snapshot is the part of a skill that tells the agent what to do: the
