@@ -1,0 +1,53 @@
+# check=skip=SecretsUsedInArgOrEnv
+# ============================================================
+# smart-rag, light version: one small container for free hosts
+# ============================================================
+# Website and API together, about 512 MB of memory, a Postgres database as the
+# only other part. Google makes the search vectors instead of a local AI model.
+# Left out: scanned pages, Word and PowerPoint files, the knowledge graph and
+# reranking. Guide: docs/DEMO.md
+
+FROM node:22-alpine AS web
+RUN corepack enable && corepack prepare pnpm@10 --activate
+WORKDIR /app
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/ .
+RUN pnpm build
+
+FROM python:3.11.18-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ripgrep \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --uid 10001 --create-home app
+WORKDIR /app/backend
+COPY backend/requirements-light.txt backend/requirements.lock ./
+RUN pip install --no-cache-dir -r requirements-light.txt -c requirements.lock
+COPY backend/ .
+COPY --from=web /app/dist /app/web
+RUN mkdir -p data/docling uploads && chown -R app:app data uploads
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MALLOC_ARENA_MAX=2 \
+    NEXUSRAG_WEB_DIR=/app/web \
+    NEXUSRAG_AUTH_MODE=required \
+    NEXUSRAG_VECTOR_STORE=postgres \
+    NEXUSRAG_EMBEDDING_MODEL=gemini-embedding-001 \
+    NEXUSRAG_RERANKER_MODEL= \
+    NEXUSRAG_DOCUMENT_PARSER=light \
+    NEXUSRAG_ENABLE_KG=false \
+    # loads the Google library at start, not at the first question
+    NEXUSRAG_WARM_MODELS=true \
+    # one request to Google per question part is enough on a free plan
+    NEXUSRAG_SUGGESTIONS=false \
+    NEXUSRAG_FREQUENT_QUESTIONS=false \
+    NEXUSRAG_SKILL_SUGGESTIONS=false \
+    NEXUSRAG_MCP=false \
+    # A free database sleeps when nobody asks it anything, and has limited hours:
+    # no work by the clock. New documents wake the reader by themselves.
+    NEXUSRAG_INGESTION_POLL_SECONDS=3600 \
+    NEXUSRAG_CONNECTOR_SCHEDULER_ENABLED=false \
+    NEXUSRAG_RETENTION_INTERVAL_MINUTES=720
+
+USER app
+EXPOSE 8080
+# Render sets PORT, and its own web server in front passes on the visitor's address
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080} --workers 1 --timeout-keep-alive 75 --proxy-headers --forwarded-allow-ips '*'"]
