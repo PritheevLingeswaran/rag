@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 import pytest
 
+from app.services.embedder import EmbeddingService
 from app.core.config import settings
 from app.models import Document, KnowledgeBase
 from app.models.document import DocumentStatus
@@ -203,6 +204,8 @@ class FakeEmbedder:
     def embed_texts(self, qs):
         self.batches.append(list(qs))
         return [[0.0] for _ in qs]
+
+    embed_queries = EmbeddingService.embed_queries
 
 
 class FakeVectorStore:

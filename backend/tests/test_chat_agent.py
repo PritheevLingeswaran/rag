@@ -227,3 +227,10 @@ async def test_concurrent_chats_keep_their_own_tool_turns(use_provider, monkeypa
     await asyncio.gather(*(run_agent(f"Q{i}") for i in range(5)))
 
     assert provider.replayed == {f"Q{i}": f"TURN-FOR-Q{i}" for i in range(5)}
+
+
+def test_citations_written_together_are_separated():
+    from app.api.chat_agent import separate_citations
+    sources = {"ab12", "cd34", "ef56", "x1y2"}
+    assert separate_citations("Up 50% [ab12, cd34;ef56]. See [note, 2024] and [x1y2].", sources) == \
+        "Up 50% [ab12][cd34][ef56]. See [note, 2024] and [x1y2]."
