@@ -92,6 +92,8 @@ All of them can only be opened from your own computer.
 
 Restoring a backup, alert e-mails and moving to a server are explained in **[docs/PRODUCTION.md](docs/PRODUCTION.md)**.
 
+**Want to show it to others for free?** A light version runs as a public demo on Render's free plan, with sample documents and no sign-up. See **[docs/DEMO.md](docs/DEMO.md)**.
+
 ## How it works
 
 ```mermaid
@@ -204,7 +206,7 @@ On a 4-core laptop without a graphics card, an answer took about 11 to 20 second
 | `frontend/` | Website (React, TypeScript, Vite) |
 | `mcp-server/` | MCP server for other AI apps (TypeScript) |
 | `ops/` | Passwords, backups, monitoring, https and load test |
-| `docs/` | Guide for real use |
+| `docs/` | Guides for real use and for the public demo |
 
 To work on the code without rebuilding Docker each time (Python 3.10+, Node.js 18+ and pnpm):
 
