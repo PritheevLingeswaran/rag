@@ -234,8 +234,17 @@ async def delete_workspace(
     from app.services.file_search import remove_workspace_files
     remove_workspace_files(workspace_id)
 
+    uploads = (await db.execute(select(Document.filename).where(Document.workspace_id == workspace_id))).scalars().all()
     await db.delete(kb)
     await db.commit()
+
+    # Last: until the commit the documents still need them
+    from app.services.ingestion_queue import upload_path
+    for filename in uploads:
+        try:
+            upload_path(filename).unlink(missing_ok=True)
+        except OSError as e:
+            logger.warning(f"Failed to remove uploaded file {filename}: {e}")
 
 
 # ---------------------------------------------------------------------------
