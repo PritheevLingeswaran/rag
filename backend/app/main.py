@@ -116,6 +116,12 @@ async def lifespan(app: FastAPI):
     else:
         logger.info("In-process ingestion worker disabled (run `python -m app.worker`)")
 
+    if settings.NEXUSRAG_DEMO:
+        from app.core.database import AsyncSessionLocal
+        from app.services.demo import ensure_sample_documents
+        async with AsyncSessionLocal() as session:
+            await ensure_sample_documents(session)
+
     from app.services import connectors as connector_service
     if settings.NEXUSRAG_CONNECTOR_SCHEDULER_ENABLED:
         connector_service.start_scheduler()
@@ -189,6 +195,13 @@ async def health():
     return {"status": "healthy"}
 
 
+@app.get("/live")
+async def live():
+    """Only that the app runs. For services that call often: asking the
+    database would keep a free one from sleeping, and use up its hours."""
+    return {"status": "live"}
+
+
 @app.get("/ready")
 async def ready():
     # The API serves while the models warm; "models" says whether the first
@@ -213,6 +226,10 @@ if auth_required():
     app.include_router(_images_router)
 else:
     app.mount("/static/doc-images", StaticFiles(directory=str(_docling_data)), name="static_doc_images")
+
+if settings.NEXUSRAG_WEB_DIR:
+    from app.core import website
+    website.install(app, settings.NEXUSRAG_WEB_DIR)
 
 # Import models so SQLAlchemy registers them
 from app.models import knowledge_base, document, chat, chat_message, ingestion_job, document_chunk, connector, auth, suggestion_set  # noqa: E402, F401

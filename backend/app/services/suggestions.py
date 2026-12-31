@@ -647,6 +647,8 @@ def make_scorer() -> tuple[Scorer | None, float]:
     from app.core.config import settings
     from app.services.reranker import get_reranker_service
 
+    if not settings.NEXUSRAG_RERANKER_MODEL:
+        return None, settings.NEXUSRAG_MIN_RELEVANCE_SCORE
     reranker = get_reranker_service()
 
     async def score(q: str, texts: list[str]) -> list[float]:

@@ -100,6 +100,10 @@ async def _read_chroma() -> None:
         r.raise_for_status()
 
 
+def _chroma_check() -> dict:
+    return {} if settings.NEXUSRAG_VECTOR_STORE == "postgres" else {"chromadb": _read_chroma}
+
+
 async def _ping_database() -> None:
     from app.core.database import engine
     async with engine.connect() as conn:
@@ -108,7 +112,7 @@ async def _ping_database() -> None:
 
 async def dependencies_down() -> list[str]:
     """Names of the databases that do not answer within three seconds."""
-    checks = {"database": _ping_database, "chromadb": _read_chroma}
+    checks = {"database": _ping_database, **_chroma_check()}
     results = await asyncio.gather(*(asyncio.wait_for(check(), 3) for check in checks.values()),
                                    return_exceptions=True)
     return [name for name, result in zip(checks, results) if isinstance(result, Exception)]
@@ -116,7 +120,7 @@ async def dependencies_down() -> list[str]:
 
 @router.get("/metrics")
 async def metrics() -> Response:
-    for name, check in (("database", _read_database), ("chromadb", _read_chroma)):
+    for name, check in {"database": _read_database, **_chroma_check()}.items():
         try:
             await check()
             UP.labels(name).set(1)
@@ -135,4 +139,5 @@ async def metrics() -> Response:
 def install(app) -> None:
     logging.getLogger().addHandler(ErrorCounter())
     app.add_middleware(MetricsMiddleware)
-    app.include_router(router)
+    if not settings.NEXUSRAG_WEB_DIR:  # else no web server keeps /metrics off the internet
+        app.include_router(router)

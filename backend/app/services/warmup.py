@@ -33,7 +33,8 @@ def _warm() -> None:
     from app.services.reranker import get_reranker_service
 
     get_embedding_service().embed_query("warm up")
-    get_reranker_service().rerank("warm up", ["warm up"])
+    if settings.NEXUSRAG_RERANKER_MODEL:
+        get_reranker_service().rerank("warm up", ["warm up"])
 
 
 async def _run() -> None:

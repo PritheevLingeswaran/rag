@@ -172,6 +172,7 @@ async def auth_config(db: AsyncSession = Depends(get_db)):
         "mode": "required" if required else "none",
         "signup": required and (settings.NEXUSRAG_ALLOW_SIGNUP or not has_users),
         "first_user": required and not has_users,
+        "demo": required and settings.NEXUSRAG_DEMO,
         "oidc": {"enabled": oidc.enabled(), "name": settings.NEXUSRAG_OIDC_DISPLAY_NAME} if required else
                 {"enabled": False, "name": ""},
     }
@@ -222,6 +223,17 @@ async def login(body: Credentials, request: Request, response: Response, db: Asy
     user.last_login_at = datetime.utcnow()
     await db.commit()
     request.state.principal = A.Principal(user.id, user.email, user.is_admin, "session")
+    return _session_response(response, request, user)
+
+
+@router.post("/demo", response_model=SessionOut, status_code=201)
+async def demo(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    """A visitor's own guest account (``NEXUSRAG_DEMO``)."""
+    from app.services.demo import new_guest
+    if not (A.auth_required() and settings.NEXUSRAG_DEMO):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no demo here")
+    user = await new_guest(db)
+    _audit(request, actor=user.email)
     return _session_response(response, request, user)
 
 

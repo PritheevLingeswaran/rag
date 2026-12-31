@@ -133,6 +133,9 @@ async def starter_suggestions(
     from app.services.llm.usage import track_usage
 
     kb = await require_workspace(db, principal, workspace_id, "viewer")
+    if principal.guest:
+        from app.services import demo
+        return {"suggestions": await demo.starters(db, workspace_id)}
     docs = await _readable_docs(db, principal, workspace_id)
     if not docs or not settings.NEXUSRAG_SUGGESTIONS:
         return {"suggestions": []}

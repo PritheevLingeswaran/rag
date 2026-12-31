@@ -116,6 +116,46 @@ class EmbeddingService:
         """Generate embedding for a search query."""
         return self.embed_text(query)
 
+    def embed_queries(self, queries: Sequence[str]) -> list[list[float]]:
+        """One embedding per phrasing of a question."""
+        return self.embed_texts(queries) if len(queries) > 1 else [self.embed_query(queries[0])]
+
+
+class GeminiEmbeddingService(EmbeddingService):
+    """Vectors made by Google (a model name that starts with "gemini-"): no
+    local model, for small servers."""
+
+    dimension = 768
+
+    def _embed(self, texts: list[str], task: str) -> list[list[float]]:
+        from google.genai import types
+
+        from app.services.llm.gemini import _ask, _client
+
+        if self._model is None:
+            self._model = _client(settings.GOOGLE_AI_API_KEY)
+        config = types.EmbedContentConfig(task_type=task, output_dimensionality=self.dimension)
+        out: list[list[float]] = []
+        for i in range(0, len(texts), 50):
+            result = _ask(self._model.models.embed_content, model=self.model_name, contents=texts[i:i + 50], config=config)
+            out += [e.values for e in result.embeddings]
+        return out
+
+    def embed_text(self, text: str) -> list[float]:
+        return self.embed_texts([text])[0]
+
+    def embed_texts(self, texts: Sequence[str]) -> list[list[float]]:
+        valid = [t for t in texts if t.strip()]
+        if texts and not valid:
+            raise ValueError("All texts are empty")
+        return self._embed(valid, "RETRIEVAL_DOCUMENT") if valid else []
+
+    def embed_query(self, query: str) -> list[float]:
+        return self._embed([query], "RETRIEVAL_QUERY")[0]
+
+    def embed_queries(self, queries: Sequence[str]) -> list[list[float]]:
+        return self._embed(list(queries), "RETRIEVAL_QUERY")
+
 
 # Default service instance (singleton)
 _default_service: Optional[EmbeddingService] = None
@@ -125,7 +165,8 @@ def get_embedding_service() -> EmbeddingService:
     """Get or create the default embedding service."""
     global _default_service
     if _default_service is None:
-        _default_service = EmbeddingService()
+        google = settings.NEXUSRAG_EMBEDDING_MODEL.startswith("gemini-")
+        _default_service = GeminiEmbeddingService() if google else EmbeddingService()
     return _default_service
 
 

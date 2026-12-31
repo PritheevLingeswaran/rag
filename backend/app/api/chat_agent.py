@@ -1309,6 +1309,7 @@ async def agent_chat_stream(
         usage_total.output_tokens, usage_total.cache_read_tokens, usage_total.latency_ms,
     )
 
+    accumulated_text = separate_citations(accumulated_text, {str(s.index) for s in all_sources})
     if accumulated_text and model_error:
         accumulated_text += _BROKE_OFF
         yield {"event": "token", "data": {"text": _BROKE_OFF}}
@@ -1345,6 +1346,17 @@ async def agent_chat_stream(
 # ---------------------------------------------------------------------------
 
 _REASON = re.compile(r"""['"]message['"]\s*:\s*(['"])(.+?)\1""")
+
+
+_GROUPED = re.compile(r"\[([a-z0-9]{4}(?:\s*[,;]\s*[a-z0-9]{4})+)\]")
+
+
+def separate_citations(text: str, sources: set[str]) -> str:
+    """``[ab12, cd34]`` -> ``[ab12][cd34]``: only single ones become links."""
+    def split(m: re.Match) -> str:
+        ids = re.split(r"\s*[,;]\s*", m[1])
+        return "".join(f"[{i}]" for i in ids) if sources.issuperset(ids) else m[0]
+    return _GROUPED.sub(split, text)
 
 
 def provider_reason(error: str) -> str:
@@ -1458,6 +1470,9 @@ async def chat_stream_endpoint(
 
     principal = principal or LOCAL_ADMIN
     kb = await require_workspace(db, principal, workspace_id, "viewer")
+    if principal.guest:
+        from app.services import demo
+        await demo.check_question(db, principal.user_id, request)
     budget = await enforce_budget(db, principal, kb, research=request.mode == "research")
     # Every search of the turn (vector, files sandbox, list/read document)
     # sees only the documents this caller may read.

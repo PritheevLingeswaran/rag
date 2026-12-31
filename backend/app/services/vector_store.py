@@ -6,13 +6,11 @@ from __future__ import annotations
 
 import logging
 from typing import Sequence, Optional, TYPE_CHECKING
-import chromadb
-from chromadb.config import Settings as ChromaSettings
 
 from app.core.config import settings
 
 if TYPE_CHECKING:
-    pass
+    import chromadb  # installs with NEXUSRAG_VECTOR_STORE=postgres do not have it
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +23,9 @@ def get_chroma_client() -> chromadb.HttpClient:
     global _chroma_client
 
     if _chroma_client is None:
+        import chromadb
+        from chromadb.config import Settings as ChromaSettings
+
         logger.info(f"Connecting to ChromaDB at {settings.CHROMA_HOST}:{settings.CHROMA_PORT}")
         _chroma_client = chromadb.HttpClient(
             host=settings.CHROMA_HOST,
@@ -42,6 +43,10 @@ def get_chroma_client() -> chromadb.HttpClient:
 
 class EmbeddingModelChanged(Exception):
     """The workspace's vectors were made by another embedding model."""
+
+    HELP = ("The search model setting (NEXUSRAG_EMBEDDING_MODEL) was changed and no longer fits this "
+            "workspace's search data. Nothing was deleted. Change the setting back, or rebuild the "
+            "search data with: python -m app.reindex")
 
 
 class VectorStore:
@@ -73,10 +78,7 @@ class VectorStore:
         by a model with another vector size."""
         stored = self.collection.get(limit=1, include=["embeddings"])["embeddings"]
         if stored is not None and len(stored) and len(stored[0]) != dimension:
-            raise EmbeddingModelChanged(
-                "The search model setting (NEXUSRAG_EMBEDDING_MODEL) was changed and no longer fits this "
-                "workspace's search data. Nothing was deleted. Change the setting back, or rebuild the "
-                "search data with: python -m app.reindex")
+            raise EmbeddingModelChanged(EmbeddingModelChanged.HELP)
 
     def add_documents(
         self,
@@ -177,4 +179,7 @@ class VectorStore:
 
 def get_vector_store(workspace_id: int) -> VectorStore:
     """Factory function to create a VectorStore for a knowledge base."""
+    if settings.NEXUSRAG_VECTOR_STORE == "postgres":
+        from app.services.pg_vector_store import PostgresVectorStore
+        return PostgresVectorStore(workspace_id)
     return VectorStore(workspace_id)

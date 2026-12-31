@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings
-from pydantic import Field
+from pydantic import Field, field_validator
 from functools import lru_cache
 from pathlib import Path
 
@@ -19,6 +19,25 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str = Field(default="postgresql+asyncpg://postgres:postgres@localhost:5433/nexusrag")
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def _hosted_database_url(cls, url: str) -> str:
+        """Accept the address as hosts such as Neon and Render show it."""
+        from sqlalchemy.engine import make_url
+
+        u = make_url(url)
+        if u.drivername in ("postgres", "postgresql"):
+            u = u.set(drivername="postgresql+asyncpg")
+        if "sslmode" in u.query or "channel_binding" in u.query:
+            secure = u.query.get("sslmode", "disable") != "disable"
+            u = u.difference_update_query(["sslmode", "channel_binding"])
+            if secure:
+                u = u.update_query_dict({"ssl": "require"})
+        if u.host and u.host.endswith(".neon.tech"):
+            # Neon's pooler does not support prepared statements and LISTEN
+            u = u.set(host=u.host.replace("-pooler.", ".", 1))
+        return u.render_as_string(hide_password=False)
 
     # LLM Provider: "gemini" | "ollama" | "anthropic"
     LLM_PROVIDER: str = Field(default="gemini")
@@ -65,6 +84,9 @@ class Settings(BaseSettings):
     CHROMA_HOST: str = Field(default="localhost")
     CHROMA_PORT: int = Field(default=8002)
 
+    # "chroma", or "postgres": no ChromaDB, for small installs (services/pg_vector_store.py)
+    NEXUSRAG_VECTOR_STORE: str = "chroma"
+
     # NexusRAG Pipeline
     NEXUSRAG_ENABLED: bool = True
     NEXUSRAG_ENABLE_KG: bool = True
@@ -85,7 +107,8 @@ class Settings(BaseSettings):
     NEXUSRAG_MAX_IMAGES_PER_DOC: int = 50
     NEXUSRAG_ENABLE_FORMULA_ENRICHMENT: bool = True
 
-    # Document Parser provider: "docling" (default) or "marker" (lighter, better math)
+    # Document Parser provider: "docling" (default), "marker" (lighter, better math)
+    # or "light" (no AI models: the text of PDFs, no scanned pages)
     NEXUSRAG_DOCUMENT_PARSER: str = "docling"
     NEXUSRAG_MARKER_USE_LLM: bool = False
 
@@ -207,6 +230,20 @@ class Settings(BaseSettings):
     # {"model": tokens}. Wins over the provider's own figure.
     NEXUSRAG_MODEL_CONTEXT: str = ""
 
+    # Folder with the built website: the API serves it itself, without nginx
+    NEXUSRAG_WEB_DIR: str = ""
+
+    # --- Public demo (app/services/demo.py) ---
+    # Visitors get in without an account: they read the sample documents and
+    # ask questions, and nothing else. Their data goes after a day.
+    NEXUSRAG_DEMO: bool = False
+    NEXUSRAG_DEMO_QUESTIONS_PER_VISITOR: int = 15   # a day
+    NEXUSRAG_DEMO_QUESTIONS_PER_DAY: int = 100      # all visitors together
+    # The demo's administrator, made at start-up. Without a password nobody can
+    # sign in as it.
+    NEXUSRAG_ADMIN_EMAIL: str = ""
+    NEXUSRAG_ADMIN_PASSWORD: str = ""
+
     # --- Connectors (L4) ---
     # Server directories that folder connectors may read (comma-separated).
     # Empty = folder connectors disabled.
@@ -233,6 +270,7 @@ class Settings(BaseSettings):
 
     # NexusRAG Retrieval Quality
     NEXUSRAG_EMBEDDING_MODEL: str = "BAAI/bge-m3"
+    # Empty = no reranking, for small servers
     NEXUSRAG_RERANKER_MODEL: str = "BAAI/bge-reranker-v2-m3"
     # Load the embedder and reranker in the background at start-up (app/services/warmup.py)
     NEXUSRAG_WARM_MODELS: bool = True

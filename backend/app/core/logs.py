@@ -11,7 +11,7 @@ request_id: ContextVar[str] = ContextVar("request_id", default="-")
 access = logging.getLogger("access")
 
 # Asked every few seconds by Docker and Prometheus
-PROBES = ("/health", "/ready", "/metrics")
+PROBES = ("/health", "/ready", "/metrics", "/live")
 # Libraries that report every call they make
 NOISY = ("httpx", "httpx2", "google_genai.models", "lightrag", "nano-vectordb", "sentence_transformers")
 

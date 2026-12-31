@@ -202,6 +202,7 @@ class Principal:
     email: str
     is_admin: bool
     via: str  # local | session | token | service-key
+    guest: bool = False  # a visitor of the public demo (app/services/demo.py)
 
     @property
     def is_user(self) -> bool:
@@ -252,7 +253,7 @@ async def principal_from_credential(db: AsyncSession, credential: str) -> Princi
         user = await db.get(User, uid)
         if not user or not user.is_active or user.token_version != claims.get("tv"):
             return None
-        return Principal(user.id, user.email, bool(user.is_admin), "session")
+        return Principal(user.id, user.email, bool(user.is_admin), "session", guest=user.auth_provider == "demo")
 
     from app.core.security import parse_keys
     for key in parse_keys(settings.NEXUSRAG_API_KEYS):
@@ -286,4 +287,7 @@ async def get_principal(request: Request, db: AsyncSession = Depends(get_db)) ->
         return cached
     principal = await resolve_principal(request, db)
     request.state.principal = principal
+    if principal.guest:
+        from app.services.demo import refuse_guest
+        refuse_guest(request.method, request.url.path)
     return principal

@@ -174,10 +174,7 @@ class DeepRetriever:
         where: dict | None,
     ) -> list[list[EnrichedChunk]]:
         """One ranked vector-search list per query (queries embedded in one batch)."""
-        embeddings = (
-            self.embedder.embed_texts(queries) if len(queries) > 1
-            else [self.embedder.embed_query(queries[0])]
-        )
+        embeddings = self.embedder.embed_queries(queries)
         lists = []
         for emb in embeddings:
             results = self.vector_store.query(query_embedding=emb, n_results=top_k, where=where)
@@ -288,6 +285,9 @@ class DeepRetriever:
             return [], []
 
         # Extract texts for reranking (with the chunk's situating context, if any)
+        if not settings.NEXUSRAG_RERANKER_MODEL:  # keep the order of the combined search
+            return chunks[:top_k], citations[:top_k]
+
         doc_texts = [f"{c.context}\n\n{c.content}" if c.context else c.content for c in chunks]
 
         reranked = self.reranker.rerank(

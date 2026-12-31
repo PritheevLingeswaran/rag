@@ -28,7 +28,7 @@ from collections import defaultdict, deque
 
 logger = logging.getLogger(__name__)
 
-_COSTLY = re.compile(r"^/api/v1/(rag/(chat|query)/|documents/upload/|auth/(login|register)$)")
+_COSTLY = re.compile(r"^/api/v1/(rag/(chat|query)/|documents/upload/|auth/(login|register|demo)$)")
 _EXEMPT = ("/health", "/ready")
 
 SECURITY_HEADERS = [

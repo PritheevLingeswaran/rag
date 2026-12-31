@@ -473,7 +473,7 @@ class Hub:
         import asyncpg
         from app.core.config import settings
 
-        dsn = settings.DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
+        dsn = settings.DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://").replace("ssl=require", "sslmode=require")
         delay = 1.0
         while self.subs:
             lost = asyncio.Event()

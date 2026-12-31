@@ -64,6 +64,9 @@ async def purge_once(db, now: datetime | None = None) -> dict:
 
     from app.services import notifications
     stats["notifications"] = await notifications.purge(db, now)
+    if settings.NEXUSRAG_DEMO:
+        from app.services.demo import purge_guests
+        stats["demo_guests"] = await purge_guests(db, now)
 
     await db.commit()
     if any(stats.values()):

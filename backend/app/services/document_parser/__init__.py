@@ -33,6 +33,11 @@ def get_document_parser(
 
         return MarkerDocumentParser(workspace_id, output_dir)
 
+    if provider == "light":
+        from app.services.document_parser.light_parser import LightDocumentParser
+
+        return LightDocumentParser(workspace_id, output_dir)
+
     # Default: docling
     from app.services.document_parser.docling_parser import DoclingDocumentParser
 
