@@ -2,10 +2,8 @@
  * Markdown editing rules of the composer (08 §14). Cases are written with the
  * selection in the text: «selected» or ‸ for a caret, before and after.
  */
-import { describe, expect, it } from "vitest";
-import {
-  applyEdit, asUrl, continueList, type Edit, inOpenFence, makeLink, pasteLink, toggleCode, toggleWrap,
-} from "./mdedit";
+import { describe, expect, it, vi } from "vitest";
+import { applyEdit, asUrl, continueList, type Edit, inOpenFence, makeLink, pasteLink, toggleCode, toggleWrap, shortcut } from "./mdedit";
 
 /** "a «b» c" → value "a b c", selection [2, 3]; "a‸b" → caret at 1. */
 function parse(marked: string): [string, number, number] {
@@ -185,5 +183,16 @@ describe("open code blocks", () => {
     ["indented by four is code, not a fence", "    ```\na‸", false],
   ])("%s → %s", (_n, input, want) => {
     expect(at(input)).toBe(want);
+  });
+});
+
+describe("shortcut", () => {
+  it("is written the way the device's own menus write it", () => {
+    const platform = vi.spyOn(navigator, "platform", "get");
+    platform.mockReturnValue("Win32");
+    expect([shortcut("K"), shortcut("O", true)]).toEqual(["Ctrl+K", "Ctrl+Shift+O"]);
+    platform.mockReturnValue("MacIntel");
+    expect([shortcut("K"), shortcut("O", true)]).toEqual(["⌘K", "⌘⇧O"]);
+    platform.mockRestore();
   });
 });

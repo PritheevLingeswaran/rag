@@ -374,7 +374,7 @@ export function DocumentsPage({ ws, selected, onSelect }: { ws: number; selected
           {docs.isLoading && <div className="sk" style={{ height: 120 }} />}
           {docs.isSuccess && all.length === 0 && <EmptyWorkspace ws={ws} />}
           {list.length > 0 && (
-            <table className="dt">
+            <table className="dt docs">
               <thead>
                 <tr><th>Name</th><th>Status</th><th>Size</th><th>Added</th><th style={{ width: 40 }} aria-label="Actions" /></tr>
               </thead>

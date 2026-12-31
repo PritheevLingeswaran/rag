@@ -173,3 +173,8 @@ export function modKey(): "⌘" | "Ctrl" {
   const p = typeof navigator === "undefined" ? "" : navigator.platform || navigator.userAgent || "";
   return /Mac|iPhone|iPad|iPod/i.test(p) ? "⌘" : "Ctrl";
 }
+
+/** A shortcut as people write it on this device: "⌘⇧O" or "Ctrl+Shift+O". */
+export function shortcut(key: string, shift = false): string {
+  return modKey() === "⌘" ? `⌘${shift ? "⇧" : ""}${key}` : `Ctrl+${shift ? "Shift+" : ""}${key}`;
+}

@@ -1,7 +1,8 @@
 /**
  * The v2 shell (02 §3): sidebar · main · context pane, with the breakpoints
- * of the prototype. Below 1280px the pane overlays the page; the sidebar
- * folds to a rail when the user chose it or the pane needs the room.
+ * of the prototype. Below 1280px the pane overlays the page and the sidebar is
+ * a rail that opens over it; on a phone a top bar takes the place of the rail.
+ * On wide screens the rail is the user's choice, or gives the pane room.
  *
  * Routes (behind the feature flag, see flag.ts):
  *   /                       opens the first workspace (Start.tsx)
@@ -16,6 +17,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Menu as MenuIcon, Plus, Search } from "lucide-react";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { ContextPane } from "./Pane";
 import { Palette } from "./Palette";
@@ -33,10 +35,12 @@ import { useChats, useDocuments, useWorkspaceList } from "./data";
 import { useLoadPreferences } from "./prefs";
 import { useLiveNotifications } from "./live";
 import { useStream } from "./stream";
+import { Ic, LEVEL, useLayer } from "./ui";
 import "./v2.css";
 
 const SB_KEY = "nexusrag_v2_sidebar";
 const PANE_KEY = "nexusrag_v2_pane";
+const PHONE = 640; // same width as the phone rules at the end of v2.css
 
 function useWidth() {
   const [w, setW] = useState(() => window.innerWidth);
@@ -169,7 +173,22 @@ export function V2Shell() {
   const overlay = W < 1280;
   const mini = sbUser === "mini" || overlay || (paneOpen && W < 1600 && sbUser !== "full");
   const sbW = mini ? 68 : 272; // sidebar plus its 12px margin
-  const pw = overlay ? Math.min(want, W - 68 - 48) : Math.max(480, Math.min(720, want, W - sbW - 640));
+  const phone = W <= PHONE;
+  const pw = phone ? W : overlay ? Math.min(want, W - 68 - 48) : Math.max(480, Math.min(720, want, W - sbW - 640));
+
+  // Small screens: the full sidebar slides over the page and closes after a choice
+  const [menu, setMenu] = useState(false);
+  const drawer = overlay && menu;
+  const closeMenu = () => {
+    setMenu(false);
+    // back to the button that opened it, once that is on the page again
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(".v2 .mbar button, .v2 .sb.mini button")?.focus());
+  };
+  useEffect(() => setMenu(false), [loc.key, overlay]);
+  useEffect(() => {
+    if (drawer) document.querySelector<HTMLElement>(".v2 .sb.drawer button")?.focus();
+  }, [drawer]);
+  useLayer(drawer, LEVEL.pane, closeMenu);
 
   const grip = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -209,16 +228,28 @@ export function V2Shell() {
 
   return (
     <div className="v2" data-theme={theme}>
-      <div className="app">
-        <Sidebar
-          ws={ws}
-          section={section}
-          chatId={chatId}
-          mini={mini}
-          onCollapse={() => setSb("mini")}
-          onExpand={() => setSb("full")}
-          onSearch={() => setPalette(true)}
-        />
+      <div className={`app ${phone ? "phone" : ""}`}>
+        {phone && (
+          <header className="mbar">
+            <button className="ib" onClick={() => setMenu(true)} aria-label="Open menu" aria-expanded={drawer}><Ic icon={MenuIcon} /></button>
+            <span className="grow" />
+            <button className="ib" onClick={() => setPalette(true)} aria-label="Search"><Ic icon={Search} /></button>
+            <button className="ib" onClick={() => nav(`/w/${ws}`)} aria-label="New chat"><Ic icon={Plus} /></button>
+          </header>
+        )}
+        {drawer && <div className="scrim" onClick={closeMenu} />}
+        {(!phone || drawer) && (
+          <Sidebar
+            ws={ws}
+            section={section}
+            chatId={chatId}
+            mini={mini && !drawer}
+            drawer={drawer}
+            onCollapse={() => (overlay ? closeMenu() : setSb("mini"))}
+            onExpand={() => (overlay ? setMenu(true) : setSb("full"))}
+            onSearch={() => (setMenu(false), setPalette(true))}
+          />
+        )}
         {main}
         {paneOpen && (
           <>

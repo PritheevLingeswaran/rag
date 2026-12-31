@@ -659,3 +659,42 @@
 .v2 .start h1{margin-top:24px}
 .v2 .start p{max-width:420px;margin:8px 0 24px;font-size:16px;line-height:26px;text-wrap:balance}
 .v2 .start-acc{position:absolute;top:12px;right:16px}
+
+/* ---- small screens: the sidebar slides over the page ---- */
+.v2 .sb.drawer{position:absolute;left:0;top:0;bottom:0;z-index:30;width:min(300px,calc(100vw - 56px));box-shadow:var(--shadow-2);animation:v2-drawer 180ms var(--ease)}
+.v2 .sb.drawer + .main{margin-left:68px}
+@keyframes v2-drawer{from{transform:translateX(-16px);opacity:0}}
+@media (hover:none){.v2 .ci-row .ci-more{opacity:1}}
+.v2 .mbar{height:52px;flex:none;display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:1px solid var(--border);background:var(--surface-1)}
+.v2 .mbar .ib{width:44px;height:44px}
+.v2 .app.phone{flex-direction:column;height:100dvh}
+.v2 .app.phone .main{margin-left:0;min-height:0}
+@media (max-width:640px){
+.v2 .sb.drawer .nav,.v2 .sb.drawer .ws{height:44px}
+.v2 .page-col{padding:24px 16px 48px}
+.v2 .page-col>.row:first-child{flex-wrap:wrap}
+.v2 .toolbar{flex-wrap:wrap}
+.v2 .toolbar .search{width:100%;height:44px}
+.v2 .thread{padding:16px 16px 200px}
+.v2 .wide{width:100%;margin-left:0}
+.v2 .pane .grip{display:none}
+.v2 .dlg{width:calc(100vw - 32px)}
+.v2 .cmdk{width:calc(100vw - 16px);top:8px}
+.v2 .cmdk .in input{min-width:0}
+.v2 .cmdk .res{max-height:calc(60dvh - 100px)}
+.v2 .cmdk .it{height:44px}
+.v2 .toast{right:16px;left:16px;width:auto}
+.v2 .srch{flex-wrap:wrap}
+.v2 .sb.drawer .kbd,.v2 .sb.drawer .newchat>span:last-child{display:none} /* no keyboard, no shortcuts */
+.v2 .pop{max-width:calc(100vw - 24px)}
+.v2 .setnav h1{width:100%}
+.v2 .send,.v2 .cbar .ib{flex:none}
+.v2 .search input,.v2 .input{font-size:16px} /* smaller text makes iPhones zoom in */
+.v2 .dt:not(.docs){display:block;overflow-x:auto}
+.v2 .dt.docs{table-layout:fixed}
+.v2 .dt.docs th:nth-child(2){width:88px}
+.v2 .dt.docs th:nth-child(3),.v2 .dt.docs td:nth-child(3),.v2 .dt.docs th:nth-child(4),.v2 .dt.docs td:nth-child(4){display:none}
+.v2 .dt.docs th,.v2 .dt.docs td{padding:0 8px 0 0}
+.v2 .dt.docs td{padding-top:8px;padding-bottom:8px}
+.v2 .dname>span:last-child{overflow:hidden}
+}

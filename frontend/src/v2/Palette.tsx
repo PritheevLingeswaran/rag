@@ -7,6 +7,7 @@ import { Bookmark, FileText, Folder, Moon, MessageSquare, Plus, Repeat, Search, 
 import { useThemeStore } from "@/stores/useThemeStore";
 import { useChats, useDocuments, useMarkPromptUsed, usePromptLibrary, useWorkspaceList } from "./data";
 import { useDraft } from "./library";
+import { shortcut } from "./mdedit";
 import { Ic, LEVEL, useLayer, when } from "./ui";
 
 interface Cmd {
@@ -46,7 +47,7 @@ export function Palette({ ws, onClose, onOpenDoc }: { ws: number | null; onClose
     }
     for (const w of wsList.data ?? []) out.push({ g: "Workspaces", icon: Folder, t: w.name, m: `${w.document_count} documents`, run: go(`/w/${w.id}`) });
     if (ws) {
-      out.push({ g: "Actions", icon: Plus, t: "New chat", m: "⌘⇧O", run: go(`/w/${ws}`) });
+      out.push({ g: "Actions", icon: Plus, t: "New chat", m: shortcut("O", true), run: go(`/w/${ws}`) });
       out.push({ g: "Actions", icon: Upload, t: "Upload documents", m: "", run: go(`/w/${ws}/documents`) });
     }
     out.push({ g: "Actions", icon: Moon, t: "Switch theme", m: "", run: toggleTheme });

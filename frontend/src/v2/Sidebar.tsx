@@ -19,6 +19,7 @@ import { qk, useChats, useDeleteChat, useDocuments, useRenameChat, useWorkspaceL
 import { useStream } from "./stream";
 import { BellButton } from "./Bell";
 import { switchUi } from "./flag";
+import { shortcut } from "./mdedit";
 import { ConfirmDialog, Ic, MenuButton, PromptDialog, groupOf, type MenuItem } from "./ui";
 import type { Chat } from "./types";
 
@@ -139,9 +140,11 @@ export function NewWorkspaceDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function Sidebar({
-  ws, section, chatId, mini, onCollapse, onExpand, onSearch,
+  ws, section, chatId, mini, drawer = false, onCollapse, onExpand, onSearch,
 }: {
   ws: number; section: string; chatId: number | null; mini: boolean;
+  /** slides over the page: small screens have no room for the full sidebar */
+  drawer?: boolean;
   onCollapse: () => void; onExpand: () => void; onSearch: () => void;
 }) {
   const nav = useNavigate();
@@ -170,8 +173,8 @@ export function Sidebar({
       <aside className="sb mini" aria-label="Sidebar">
         <button className="nav" onClick={onExpand} title="Expand sidebar" aria-label="Expand sidebar"><Ic icon={PanelLeft} /></button>
         <BellButton ws={ws} fallbackWs={firstWs} rail />
-        <button className="newm" onClick={() => nav(`/w/${ws}`)} title="New chat (⌘⇧O)" aria-label="New chat"><Ic icon={Plus} /></button>
-        <button className="nav" onClick={onSearch} title="Search (⌘K)" aria-label="Search"><Ic icon={Search} /></button>
+        <button className="newm" onClick={() => nav(`/w/${ws}`)} title={`New chat (${shortcut("O", true)})`} aria-label="New chat"><Ic icon={Plus} /></button>
+        <button className="nav" onClick={onSearch} title={`Search (${shortcut("K")})`} aria-label="Search"><Ic icon={Search} /></button>
         <button className={`nav ${section === "documents" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/documents`)} title="Documents" aria-label="Documents"><Ic icon={FileText} /></button>
         <button className={`nav ${section === "prompts" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/prompts`)} title="Prompts" aria-label="Prompts"><Ic icon={Bookmark} /></button>
         <button className={`nav ${section === "skills" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/skills`)} title="Skills" aria-label="Skills"><Ic icon={Sparkles} /></button>
@@ -193,7 +196,7 @@ export function Sidebar({
   ];
 
   return (
-    <aside className="sb" aria-label="Sidebar">
+    <aside className={`sb ${drawer ? "drawer" : ""}`} aria-label="Sidebar">
       <div className="row" style={{ width: "100%" }}>
         <MenuButton className="ws" label="Switch workspace" header="Workspaces" items={wsItems} width={260}>
           <span className="logo">{initials(cur?.name ?? "W")[0]}</span>
@@ -201,12 +204,12 @@ export function Sidebar({
           <Ic icon={ChevronDown} className="t3" />
         </MenuButton>
         <BellButton ws={ws} fallbackWs={firstWs} />
-        <button className="ib" onClick={onCollapse} title="Collapse sidebar" aria-label="Collapse sidebar"><Ic icon={PanelLeft} /></button>
+        <button className="ib" onClick={onCollapse} title={drawer ? "Close menu" : "Collapse sidebar"} aria-label={drawer ? "Close menu" : "Collapse sidebar"}><Ic icon={PanelLeft} /></button>
       </div>
       <button className="btn lg pri newchat" onClick={() => nav(`/w/${ws}`)}>
-        <Ic icon={Plus} />New chat<span className="grow" /><span style={{ fontSize: 12, opacity: 0.8 }}>⌘⇧O</span>
+        <Ic icon={Plus} />New chat<span className="grow" /><span style={{ fontSize: 12, opacity: 0.8 }}>{shortcut("O", true)}</span>
       </button>
-      <button className="nav" onClick={onSearch}><Ic icon={Search} />Search<span className="n kbd">⌘K</span></button>
+      <button className="nav" onClick={onSearch}><Ic icon={Search} />Search<span className="n kbd">{shortcut("K")}</span></button>
       <button className={`nav ${section === "documents" ? "on" : ""}`} onClick={() => nav(`/w/${ws}/documents`)}>
         <Ic icon={FileText} />Documents
         <span className="n">
