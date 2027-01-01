@@ -123,9 +123,11 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern]] = [
     ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
     ("stripe-key", re.compile(r"\b(sk|rk)_(live|test)_[A-Za-z0-9]{16,}")),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}")),
-    ("connection-string", re.compile(r"\b[a-z][a-z0-9+.\-]*://[^\s:/@]+:[^\s@/]{3,}@[^\s/]+", re.I)),
+    ("connection-string", re.compile(r"\b[a-z][a-z0-9+.\-]{0,30}://[^\s:/@]+:[^\s@/]{3,}@[^\s/]+", re.I)),
     ("assigned-secret", re.compile(
-        r"(?P<k>\b(pass(word|wd)?|pwd|secret|api[_\-]?key|access[_\-]?key|auth[_\-]?token|token|mật khẩu)\b"
+        # the name may have others in front: DB_PASSWORD, client-secret, dbPassword
+        r"(?P<k>(?<![\w\-])(?:[\w\-]*pass(?:word|wd)|(?:[\w\-]*[_\-])?(?:pass|pwd|secret|api[_\-]?key|access[_\-]?key|"
+        r"secret[_\-]?key|private[_\-]?key|auth[_\-]?token|token|mật khẩu))\b[\"']?"
         r"\s*[:=]\s*)(?P<q>[\"']?)(?P<v>(?=[^\s\"',;]*[\d_\-!@#$%^&*+/])[^\s\"',;]{6,})(?P=q)", re.I)),
 ]
 
