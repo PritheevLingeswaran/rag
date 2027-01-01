@@ -1,8 +1,9 @@
 import { memo, useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
-import { ChevronRight, Cpu, Database } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, ChevronRight, Cpu, Database } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
+import { readUiFlag, switchUi } from "@/v2/flag";
 import { UserMenu } from "@/components/auth/UserMenu";
 
 interface ConfigStatus {
@@ -22,6 +23,7 @@ interface TopBarProps {
 
 export const TopBar = memo(function TopBar({ actions, className }: TopBarProps) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [config, setConfig] = useState<ConfigStatus | null>(null);
 
   useEffect(() => {
@@ -40,6 +42,14 @@ export const TopBar = memo(function TopBar({ actions, className }: TopBarProps) 
     segments.push({ label: "Administration", active: true });
   }
 
+  // Back to the same workspace in the new design. A browser that chose the
+  // classic design has no new screens loaded, so it switches and reloads.
+  const backToNew = () => {
+    const ws = location.pathname.match(/^\/knowledge-bases\/(\d+)/)?.[1];
+    if (readUiFlag()) navigate(ws ? `/w/${ws}` : "/");
+    else switchUi(true);
+  };
+
   return (
     <div
       className={cn(
@@ -47,8 +57,17 @@ export const TopBar = memo(function TopBar({ actions, className }: TopBarProps) 
         className
       )}
     >
-      {/* Breadcrumbs */}
+      {/* Way back + breadcrumbs */}
       <div className="flex items-center gap-1.5 text-sm min-w-0">
+        <button
+          type="button"
+          onClick={backToNew}
+          aria-label="Back to new design"
+          className="mr-2 inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back<span className="-ml-0.5 hidden sm:inline">to new design</span>
+        </button>
         {segments.map((seg, i) => (
           <div key={i} className="flex items-center gap-1.5 min-w-0">
             {i > 0 && <ChevronRight className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />}
@@ -67,7 +86,7 @@ export const TopBar = memo(function TopBar({ actions, className }: TopBarProps) 
       {/* Right-side: model badges + actions */}
       <div className="flex items-center gap-2 flex-shrink-0">
         {config && (
-          <div className="flex items-center gap-1.5">
+          <div className="hidden md:flex items-center gap-1.5">
             <div
               className={cn(
                 "flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium",
