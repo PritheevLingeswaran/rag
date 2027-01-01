@@ -70,14 +70,17 @@ def clean_args(args: Any, pii: bool = False) -> dict:
     return _clean_value(args, pii)  # type: ignore[return-value]
 
 
+def _unfenced(text: str) -> str:
+    """Tool output without the injection fence and the note written for the model."""
+    return _FENCE_CLOSE.sub("", _FENCE_OPEN.sub("", _NOTICE.sub("", text)))
+
+
 def clean_result(text: str | None, pii: bool = False) -> str:
     """A tool's output as shown to a person: without the injection fence or
     the note written for the model, masked, cut to ``RESULT_MAX``."""
     if not text:
         return ""
-    t = _NOTICE.sub("", text)
-    t = _FENCE_CLOSE.sub("", _FENCE_OPEN.sub("", t))
-    t = safety.redact_secrets(t, pii=pii).text.strip()
+    t = safety.redact_secrets(_unfenced(text), pii=pii).text.strip()
     return _clip(t, RESULT_MAX)
 
 
@@ -89,6 +92,7 @@ def _plural(n: int, word: str) -> str:
 
 def summarize(name: str, kind: str, *, ok: bool, text: str, sources: list | None = None) -> str:
     """One line in the user's words for what came back."""
+    text = _unfenced(text or "")
     if not ok:
         first = (text or "").strip().splitlines()[0] if (text or "").strip() else "failed"
         return _clip(first.removeprefix("Error: "), 160)
