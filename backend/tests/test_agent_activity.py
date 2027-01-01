@@ -20,7 +20,7 @@ from test_multi_user import BOB, _doc, _workspace, env  # noqa: F401  (fixture)
 from test_research import Orchestrator, Worker, research_on  # noqa: F401  (fixture)
 
 from app.core.config import settings
-from app.services import activity, research, research_runs
+from app.services import activity, research, research_runs, safety
 from app.services.llm.types import LLMUsage
 
 
@@ -114,6 +114,18 @@ def test_results_lose_the_fence_and_the_note_for_the_model():
 def test_summaries_are_in_the_users_words(name, ok, text, n_src, expected):
     srcs = [SimpleNamespace(index=f"s{i}", document_id=1) for i in range(n_src)]
     assert activity.summarize(name, activity.kind_of(name), ok=ok, text=text, sources=srcs) == expected
+
+
+@pytest.mark.parametrize("name,ok,text,expected", [
+    ("grep", True, "No matches for /x/.", "No matches for /x/."),
+    ("calculate", True, "2 + 2 = 4", "2 + 2 = 4"),
+    ("grep", False, "Error: bad pattern", "bad pattern"),
+    ("ops__ticket", True, "abc", "Returned 3 characters"),
+])
+def test_summaries_leave_out_the_wrapper_made_for_the_model(name, ok, text, expected):
+    fenced = safety.fence(text, source=name, flags=["override"])
+    kind = activity.kind_of(name, outside=name.startswith("ops__"))
+    assert activity.summarize(name, kind, ok=ok, text=fenced) == expected
 
 
 def test_search_summary_counts_passages_and_documents():

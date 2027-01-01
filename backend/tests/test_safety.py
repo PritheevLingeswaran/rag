@@ -78,6 +78,31 @@ def test_redacts_assigned_secrets_but_not_prose():
     assert safety.redact_secrets(prose).text == prose
 
 
+@pytest.mark.parametrize("line", [
+    "DB_PASSWORD=Rp7!qk2-Lm9x", "export MYSQL_ROOT_PASSWORD='Rp7!qk2-Lm9x'", "dbPassword: Rp7!qk2-Lm9x",
+    "SECRET_KEY=Rp7!qk2-Lm9x", "AWS_SECRET_ACCESS_KEY=Rp7!qk2-Lm9x", "client-secret: Rp7!qk2-Lm9x",
+    "SLACK_BOT_TOKEN = Rp7!qk2-Lm9x", "JWT_PRIVATE_KEY=Rp7!qk2-Lm9x", '"db_password": "Rp7!qk2-Lm9x"',
+])
+def test_redacts_secrets_with_a_name_in_front(line):
+    red = safety.redact_secrets(line)
+    assert "Rp7!qk2-Lm9x" not in red.text and red.kinds == ["assigned-secret"]
+    assert red.text.startswith(line[:5])  # the name stays readable
+    assert safety.redact_secrets(red.text).text == red.text
+
+
+def test_longer_words_are_not_taken_for_secret_names():
+    prose = ("compass: N-45-west. bypass = step-2-of-3. password_policy: 12-characters. tokenizer: bge-m3-v2. "
+             "secretary: Anna-Lena-2. keys: 12-34-56")
+    assert safety.redact_secrets(prose).text == prose
+
+
+def test_redaction_stays_fast_on_long_names():
+    import time
+    start = time.perf_counter()
+    safety.redact_secrets("a_" * 100_000 + " " + "b-" * 100_000 + " " + "c" * 200_000)
+    assert time.perf_counter() - start < 2
+
+
 def test_pii_redaction_is_opt_in():
     text = "Contact an.nguyen@example.com or 0912 345 678; card 4111 1111 1111 1111; order 1234 5678 9012 3456"
     assert safety.redact_secrets(text).text == text
