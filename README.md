@@ -26,7 +26,7 @@ In a test of 62 questions, 56 were answered fully right ([details](docs/PRODUCTI
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     You([You]) --> Web[Website<br/>React]
     Web --> API[Backend<br/>FastAPI]
     API -- new documents --> Worker[Worker<br/>reads documents]
