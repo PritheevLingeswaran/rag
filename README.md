@@ -14,7 +14,7 @@
 
 ## Watch it in 5 minutes
 
-<a href="docs/video/smart-rag-5min.mp4"><img src="docs/video/smart-rag-5min.jpg" alt="Play the 5-minute video about smart-rag" width="100%"/></a>
+<a href="https://pritheevlingeswaran.github.io/rag/video/smart-rag-5min.mp4"><img src="docs/video/smart-rag-5min.jpg" alt="Play the 5-minute video about smart-rag" width="100%"/></a>
 
 <sub>What it does, how it finds answers, and how it is built. With voice and subtitles. Music: Sascha Ende, [ende.app](https://ende.app) (CC BY 4.0).</sub>
 
