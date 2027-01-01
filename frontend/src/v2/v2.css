@@ -618,13 +618,16 @@
 .v2 .nitem .ndot{position:absolute;left:7px;top:16px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .v2 .npl .nmore{width:100%;margin-top:4px;justify-content:center}
 @media (hover:none){.v2 .nitem .nact{opacity:1}}
-.v2 .setg{display:grid;grid-template-columns:220px 1fr;gap:40px;max-width:1120px}
+.v2 .setg{display:grid;grid-template-columns:236px 1fr;gap:32px;max-width:1120px}
 .v2 .setnav{position:sticky;top:32px;align-self:start;display:flex;flex-direction:column;gap:2px}
 .v2 .setbody{min-width:0}
 .v2 .setbody .fld{grid-template-columns:260px 1fr}
 .v2 .setbody .seg.pol button.on{background:var(--surface-2);color:var(--text-1);box-shadow:0 0 0 1px var(--border)}
 .v2 .sw[disabled]{opacity:.5;cursor:default}
 @media (max-width:1100px){.v2 .setg{grid-template-columns:1fr;gap:16px}.v2 .setnav{position:static;flex-direction:row;flex-wrap:wrap}.v2 .setnav .nav{width:auto}.v2 .setbody .fld{grid-template-columns:1fr;gap:12px}}
+.v2 .setbody .fld.across{grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
+.v2 .setbody .fld.below{grid-template-columns:minmax(0,1fr);gap:12px}
+.v2 .setbody .radios{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:0 -8px}
 /* 08 §14: what a person wrote, as Markdown (question bubble, composer preview) */
 .v2 .bubble{min-width:0;overflow-wrap:anywhere}
 .v2 .utext>:first-child{margin-top:0}

@@ -46,9 +46,11 @@ function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
   );
 }
 
-function Field({ label, help, children }: { label: string; help?: ReactNode; children: ReactNode }) {
+/** layout: "across" = text across the page, small control at the right edge;
+ *  "below" = text across the page, the control below it. */
+function Field({ label, help, layout, children }: { label: string; help?: ReactNode; layout?: "across" | "below"; children: ReactNode }) {
   return (
-    <div className="fld">
+    <div className={`fld ${layout ?? ""}`}>
       <div>
         <div className="lb">{label}</div>
         {help && <div className="hp">{help}</div>}
@@ -253,7 +255,7 @@ function AppearanceSection() {
   const set = (patch: Partial<UiPrefs>) => save({ ui: patch }).catch((e) => toast.error(errText(e, "Could not save")));
   return (
     <>
-      <Field label="Theme" help="Kept on this device.">
+      <Field label="Theme" help="Kept on this device." layout="across">
         <div className="seg pol" role="radiogroup" aria-label="Theme" style={{ margin: 0 }}>
           {(["light", "dark"] as const).map((t) => (
             <button key={t} role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>
@@ -263,12 +265,12 @@ function AppearanceSection() {
         </div>
       </Field>
       {TOGGLES.map((t) => (
-        <Field key={t.key} label={t.label} help={t.help}>
+        <Field key={t.key} label={t.label} help={t.help} layout="across">
           <Switch on={ui[t.key]} label={t.label} onChange={(v) => set({ [t.key]: v })} />
         </Field>
       ))}
-      <Field label="Answer mode for a new chat" help="You can still change it for each question.">
-        <div role="radiogroup" aria-label="Answer mode for a new chat" style={{ maxWidth: 440 }}>
+      <Field label="Answer mode for a new chat" help="You can still change it for each question." layout="below">
+        <div role="radiogroup" aria-label="Answer mode for a new chat" className="radios">
           {(["Quick", "Thorough", "Research"] as const).map((m) => (
             <div
               key={m}
@@ -306,7 +308,7 @@ function NotificationsSection() {
         Choose what reaches your bell. A used-up budget is always reported, so nobody is refused without knowing why.
       </p>
       {kinds.map((k) => (
-        <Field key={k.kind} label={k.label} help={<>{k.description}<span style={{ display: "block", marginTop: 4 }} className="t3">Who gets it: {k.who}</span></>}>
+        <Field key={k.kind} label={k.label} help={<>{k.description}<span style={{ display: "block", marginTop: 4 }} className="t3">Who gets it: {k.who}</span></>} layout="across">
           <Switch
             on={kindOn(notify, k.kind)}
             label={k.label}
