@@ -20,10 +20,10 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing in .env - run ops/init-env.sh}
-      POSTGRES_DB: nexusrag
+      POSTGRES_DB: smartrag
     networks: [data]
     volumes:
-      - nexusrag_postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -39,7 +39,7 @@ services:
     cap_drop: [ALL]
     volumes:
       # ChromaDB 1.x stores its data in /data, not /chroma/chroma
-      - nexusrag_chroma_data:/data
+      - chroma_data:/data
     environment:
       - IS_PERSISTENT=TRUE
       - ANONYMIZED_TELEMETRY=FALSE
@@ -59,18 +59,18 @@ services:
     env_file: .env
     environment:
       # Override for Docker internal networking
-      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@postgres:5432/nexusrag
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@postgres:5432/smartrag
       CHROMA_HOST: chromadb
       CHROMA_PORT: 8000
-      NEXUSRAG_BACKUP_STATUS_FILE: /backup-status/last_success
+      SMARTRAG_BACKUP_STATUS_FILE: /backup-status/last_success
       # The "worker" below reads the documents, so a bad file cannot stop the chat
-      NEXUSRAG_INGESTION_WORKER_ENABLED: "false"
+      SMARTRAG_INGESTION_WORKER_ENABLED: "false"
     volumes:
-      - nexusrag_uploads:/app/backend/uploads
-      - nexusrag_data:/app/backend/data
+      - uploads:/app/backend/uploads
+      - data:/app/backend/data
       # AI models, downloaded at first use and kept across updates
-      - nexusrag_models:/models
-      - nexusrag_backup_status:/backup-status:ro
+      - models:/models
+      - backup_status:/backup-status:ro
     cap_drop: [ALL]
     mem_limit: ${BACKEND_MEMORY:-3g}
     healthcheck:
@@ -112,8 +112,8 @@ services:
     environment:
       API_BASE_URL: http://backend:8080/api/v1
       TRANSPORT: http
-      # multi-user backend: a personal API token (nrg_...) of the user the MCP clients act as
-      NEXUSRAG_API_TOKEN: ${NEXUSRAG_MCP_API_TOKEN:-}
+      # multi-user backend: a personal API token (srg_...) of the user the MCP clients act as
+      SMARTRAG_API_TOKEN: ${SMARTRAG_MCP_API_TOKEN:-}
       # shared secret MCP clients must send as "Authorization: Bearer ..."
       MCP_HTTP_TOKEN: ${MCP_HTTP_TOKEN:?missing in .env - run ops/init-env.sh}
       PORT: "8000"
@@ -148,13 +148,13 @@ services:
       PGHOST: postgres
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: nexusrag
+      PGDATABASE: smartrag
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
     volumes:
-      - nexusrag_uploads:/src/uploads
-      - nexusrag_data:/src/data
-      - nexusrag_chroma_data:/src/chroma
-      - nexusrag_backup_status:/status
+      - uploads:/src/uploads
+      - data:/src/data
+      - chroma_data:/src/chroma
+      - backup_status:/status
       - ${BACKUP_DIR:-./backups}:/backups
     mem_limit: 512m
     healthcheck:
@@ -176,7 +176,7 @@ services:
     volumes:
       - ./ops/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./ops/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
-      - nexusrag_prometheus:/prometheus
+      - prometheus:/prometheus
     cap_drop: [ALL]
     mem_limit: 256m
 
@@ -202,7 +202,7 @@ services:
       GF_SMTP_FROM_NAME: smart-rag
     volumes:
       - ./ops/monitoring/grafana:/etc/grafana/provisioning:ro
-      - nexusrag_grafana:/var/lib/grafana
+      - grafana:/var/lib/grafana
     cap_drop: [ALL]
     mem_limit: 768m
 
@@ -212,11 +212,11 @@ networks:
     internal: true
 
 volumes:
-  nexusrag_postgres_data:
-  nexusrag_chroma_data:
-  nexusrag_uploads:
-  nexusrag_data:
-  nexusrag_models:
-  nexusrag_backup_status:
-  nexusrag_prometheus:
-  nexusrag_grafana:
+  postgres_data:
+  chroma_data:
+  uploads:
+  data:
+  models:
+  backup_status:
+  prometheus:
+  grafana:

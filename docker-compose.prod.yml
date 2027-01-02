@@ -16,7 +16,7 @@ services:
       - "443:443"
     volumes:
       - ./ops/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - nexusrag_caddy:/data
+      - caddy:/data
     depends_on: [frontend]
     logging:
       driver: json-file
@@ -29,8 +29,8 @@ services:
   backend:
     environment:
       # Refuse to start without login
-      NEXUSRAG_AUTH_MODE: required
-      NEXUSRAG_FRONTEND_URL: https://${DOMAIN}
+      SMARTRAG_AUTH_MODE: required
+      SMARTRAG_FRONTEND_URL: https://${DOMAIN}
       CORS_ORIGINS: '["https://${DOMAIN}"]'
 
   grafana:
@@ -38,4 +38,4 @@ services:
     ports: ["127.0.0.1:3001:3000"]
 
 volumes:
-  nexusrag_caddy:
+  caddy:

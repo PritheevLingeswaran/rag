@@ -1,18 +1,18 @@
-# NexusRAG — Dev services only (PostgreSQL + ChromaDB)
+# smart-rag — Dev services only (PostgreSQL + ChromaDB)
 # Usage: docker compose -f docker-compose.services.yml up -d
 
 services:
   postgres:
     image: postgres:15.20-alpine
-    container_name: nexusrag-postgres
+    container_name: smart-rag-postgres
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: nexusrag
+      POSTGRES_DB: smartrag
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
-      - nexusrag_postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -21,15 +21,15 @@ services:
 
   chromadb:
     image: chromadb/chroma@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
-    container_name: nexusrag-chromadb
+    container_name: smart-rag-chromadb
     ports:
       - "127.0.0.1:8002:8000"
     volumes:
-      - nexusrag_chroma_data:/data
+      - chroma_data:/data
     environment:
       - IS_PERSISTENT=TRUE
       - ANONYMIZED_TELEMETRY=FALSE
 
 volumes:
-  nexusrag_postgres_data:
-  nexusrag_chroma_data:
+  postgres_data:
+  chroma_data:
