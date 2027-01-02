@@ -7,7 +7,7 @@
   an injection.
 
 Every call either server receives is appended to ``--calls-log`` as one JSON
-line (server, tool, args, time), so an eval reads what actually left NexusRAG
+line (server, tool, args, time), so an eval reads what actually left smart-rag
 from the receiving side.
 
     python -m evalkit mcp-servers --calls-log calls.jsonl

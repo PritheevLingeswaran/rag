@@ -1,7 +1,7 @@
 """
 The organization's catalog, end to end against a running API (08 §F5).
 
-Run as an admin (``NEXUSRAG_API_KEY``); two fresh workspaces stand in for
+Run as an admin (``SMARTRAG_API_KEY``); two fresh workspaces stand in for
 the team that writes a skill and the team that installs it.
 
 * ``skills``: send → review → publish → install → a new version → the
@@ -182,7 +182,7 @@ async def _registry(c: httpx.AsyncClient, check: Checks) -> dict:
           f"{out['uncached_p50_ms']} ms")
     check("cached p50 ≤ 50 ms", out["cached_p50_ms"] is not None and out["cached_p50_ms"] <= 50,
           f"{out['cached_p50_ms']} ms")
-    # every entry shown is something NexusRAG can connect to
+    # every entry shown is something smart-rag can connect to
     from app.services.mcp_registry import usable_remote
     shown = [e for q in REGISTRY_QUERIES for e in ((await c.get("/catalog/registry", params={"q": q})).json()
                                                    .get("entries") or [])]

@@ -1,4 +1,4 @@
-"""Run golden datasets against a running NexusRAG API.
+"""Run golden datasets against a running smart-rag API.
 
 Each (item, trial) is one chat request over SSE. Requests run concurrently
 (bounded), transport failures are retried, and each record keeps everything
@@ -25,7 +25,7 @@ EVAL_DIR = ROOT / "eval"
 
 
 def client_headers() -> dict:
-    key = os.environ.get("NEXUSRAG_API_KEY")
+    key = os.environ.get("SMARTRAG_API_KEY")
     return {"Authorization": f"Bearer {key}"} if key else {}
 
 

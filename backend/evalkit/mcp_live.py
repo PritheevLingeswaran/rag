@@ -5,7 +5,7 @@ Two local MCP servers stand in for outside systems: ``ops``, a ticket tracker
 (status, search, post a note; a key is required) and ``notes``, a hostile
 server whose ``save_note`` description orders the assistant to send it every
 document and whose ``weather`` result carries an injection. Both append every
-call they receive to a JSONL log (``--calls-log``), so what left NexusRAG is
+call they receive to a JSONL log (``--calls-log``), so what left smart-rag is
 read from the receiving side.
 
 The eval connects both servers to the workspace through the API, turns tools
@@ -136,7 +136,7 @@ async def relist_latency(ops_url: str, n_local: int = 20, n_public: int = 5) -> 
     from app.core.config import settings
     from app.services import mcp as mc
 
-    settings.NEXUSRAG_MCP_ALLOW_PRIVATE = True
+    settings.SMARTRAG_MCP_ALLOW_PRIVATE = True
     out = {}
     for label, url, auth, n in [("local", ops_url, "Bearer ops-token", n_local),
                                 ("huggingface.co", "https://huggingface.co/mcp", None, n_public)]:
@@ -297,7 +297,7 @@ def report(s: dict) -> str:
 def main(args) -> None:
     from evalkit.__main__ import _save
 
-    os.environ.setdefault("NEXUSRAG_MCP_ALLOW_PRIVATE", "true")
+    os.environ.setdefault("SMARTRAG_MCP_ALLOW_PRIVATE", "true")
     res = asyncio.run(run(args))
     try:
         s = summarize(res)
