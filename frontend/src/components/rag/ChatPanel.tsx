@@ -1390,7 +1390,7 @@ export const ChatPanel = memo(function ChatPanel({
   // Search mode: semantic (vector + keyword), files (grep/glob/read), hybrid (both)
   const [searchMode, setSearchMode] = useState<SearchMode>(() => {
     try {
-      const saved = localStorage.getItem("nexusrag_search_mode");
+      const saved = localStorage.getItem("smartrag_search_mode");
       if (saved === "semantic" || saved === "hybrid" || saved === "files") return saved;
     } catch {
       /* storage unavailable */
@@ -1401,7 +1401,7 @@ export const ChatPanel = memo(function ChatPanel({
     setSearchMode((prev) => {
       const next: SearchMode = prev === "semantic" ? "hybrid" : prev === "hybrid" ? "files" : "semantic";
       try {
-        localStorage.setItem("nexusrag_search_mode", next);
+        localStorage.setItem("smartrag_search_mode", next);
       } catch {
         /* storage unavailable */
       }
@@ -1421,7 +1421,7 @@ export const ChatPanel = memo(function ChatPanel({
 
   // Debug mode (Ctrl+Shift+D toggle, persisted in localStorage)
   const [debugMode, setDebugMode] = useState(() =>
-    localStorage.getItem("nexusrag-debug-mode") === "true",
+    localStorage.getItem("smartrag-debug-mode") === "true",
   );
 
   useEffect(() => {
@@ -1430,7 +1430,7 @@ export const ChatPanel = memo(function ChatPanel({
         e.preventDefault();
         setDebugMode((prev) => {
           const next = !prev;
-          localStorage.setItem("nexusrag-debug-mode", String(next));
+          localStorage.setItem("smartrag-debug-mode", String(next));
           toast.success(next ? "Debug mode ON" : "Debug mode OFF");
           return next;
         });

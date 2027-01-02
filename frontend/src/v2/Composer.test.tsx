@@ -142,7 +142,7 @@ describe("Composer sending", () => {
   });
 
   it("Tab then Enter sends the completed question in the chosen mode", async () => {
-    localStorage.setItem("nexusrag_v2_mode", "Quick");
+    localStorage.setItem("smartrag_v2_mode", "Quick");
     const { box, onSend } = setup();
     await userEvent.click(box);
     await userEvent.keyboard("{Tab}{Enter}");

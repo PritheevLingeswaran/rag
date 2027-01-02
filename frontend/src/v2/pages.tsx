@@ -30,7 +30,7 @@ import { followRun, newKey, sendTurn, stopTurn, useStream } from "./stream";
 import { Ic, MenuButton, PromptDialog, when } from "./ui";
 import type { Mode, V2Message } from "./types";
 
-const HINT_KEY = "nexusrag_v2_opens";
+const HINT_KEY = "smartrag_v2_opens";
 /** H7: the hint shows until the user has opened a source three times. */
 export function countOpen() {
   try {

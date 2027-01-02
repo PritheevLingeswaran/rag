@@ -101,7 +101,7 @@ export function ToolsPage({ ws }: { ws: number }) {
           {list.isSuccess && !list.data.enabled && (
             <div className="notice" style={{ marginTop: 24 }}>
               Outside tools are switched off on this smart-rag server. An administrator can turn them on with
-              {" "}<span className="mono">NEXUSRAG_MCP=true</span>.
+              {" "}<span className="mono">SMARTRAG_MCP=true</span>.
             </div>
           )}
           {list.isSuccess && list.data.enabled && !owner && (

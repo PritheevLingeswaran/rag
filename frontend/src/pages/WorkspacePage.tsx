@@ -82,7 +82,7 @@ export function WorkspacePage() {
   }, [documents, selectedDoc, selectDoc]);
 
   const hasIndexedDocs = (ragStats?.indexed_documents ?? 0) > 0;
-  const hasDeepragDocs = (ragStats?.nexusrag_documents ?? 0) > 0;
+  const hasDeepragDocs = (ragStats?.smartrag_documents ?? 0) > 0;
 
   // -----------------------------------------------------------------------
   // Mutations

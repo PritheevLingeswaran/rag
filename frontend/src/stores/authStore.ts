@@ -25,7 +25,7 @@ export interface AuthConfig {
   oidc: { enabled: boolean; name: string };
 }
 
-const TOKEN_KEY = "nexusrag_session";
+const TOKEN_KEY = "smartrag_session";
 
 interface StoredSession {
   token: string;

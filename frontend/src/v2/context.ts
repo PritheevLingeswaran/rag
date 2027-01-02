@@ -104,7 +104,7 @@ export function contextView(c: ContextMeter): ContextView {
   if (!known) {
     notes.push({
       tone: "info",
-      text: "This model's context size is unknown. An administrator can set it (NEXUSRAG_MODEL_CONTEXT) to show how full it is.",
+      text: "This model's context size is unknown. An administrator can set it (SMARTRAG_MODEL_CONTEXT) to show how full it is.",
     });
   } else if (c.window_source === "default") {
     notes.push({

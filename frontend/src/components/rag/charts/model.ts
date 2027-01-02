@@ -1,6 +1,6 @@
 /**
  * Evidence charts: the spec of a ```chart block, its validation, number
- * formatting and the NexusRAG chart theme.
+ * formatting and the smart-rag chart theme.
  *
  * The backend (research.validate_chart) validates and canonicalises every
  * block; the checks here mirror it so a block still streaming, or one from an

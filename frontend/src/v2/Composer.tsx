@@ -30,7 +30,7 @@ const FORMAT: Record<string, (v: string, s: number, e: number) => Edit> = {
   k: makeLink,
 };
 
-const MODE_KEY = "nexusrag_v2_mode";
+const MODE_KEY = "smartrag_v2_mode";
 const MODES: { m: Mode; icon: typeof Zap; desc: string }[] = [
   { m: "Quick", icon: Zap, desc: "Fast answer from the most relevant passages · seconds" },
   { m: "Thorough", icon: BookOpen, desc: "Reads more, checks across documents · ~30s" },

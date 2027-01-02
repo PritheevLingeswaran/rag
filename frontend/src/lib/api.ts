@@ -3,11 +3,11 @@ import { handleUnauthorized, readSession } from "@/stores/authStore";
 export const BASE_URL = import.meta.env.VITE_API_URL || "/api/v1";
 
 /** Authorization header: the signed-in session (multi-user mode), else a
- * key from VITE_NEXUSRAG_API_KEY or localStorage "nexusrag_api_key". */
+ * key from VITE_SMARTRAG_API_KEY or localStorage "smartrag_api_key". */
 export function authHeaders(): Record<string, string> {
-  let key: string | null = import.meta.env.VITE_NEXUSRAG_API_KEY || null;
+  let key: string | null = import.meta.env.VITE_SMARTRAG_API_KEY || null;
   try {
-    key = readSession() || localStorage.getItem("nexusrag_api_key") || key;
+    key = readSession() || localStorage.getItem("smartrag_api_key") || key;
   } catch {
     /* storage unavailable */
   }

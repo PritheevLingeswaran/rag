@@ -5,7 +5,7 @@ import { useBudget } from "./data";
 import { Ic } from "./ui";
 import { budgetBanner, type Banner } from "./usage";
 
-const dismissedKey = (ws: number) => `nexusrag_v2_budget_dismissed_${ws}`;
+const dismissedKey = (ws: number) => `smartrag_v2_budget_dismissed_${ws}`;
 
 /** The banner for a workspace, or null; also tells the composer when it is paused. */
 export function useBudgetBanner(ws: number): [Banner | null, () => void] {

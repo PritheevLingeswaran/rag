@@ -140,7 +140,7 @@ export interface RAGStats {
   indexed_documents: number;
   total_chunks: number;
   image_count?: number;
-  nexusrag_documents?: number;
+  smartrag_documents?: number;
 }
 
 // Knowledge Graph Types

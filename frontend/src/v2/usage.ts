@@ -74,7 +74,7 @@ export function usageLine(u: Usage | null | undefined): UsageLine | null {
       return {
         kind: "unpriced",
         text: `${name} · ${fmtTokens(total)} tokens · no price set`,
-        title: [...details, "This model has no price yet, so its cost is unknown and not counted in budgets. An administrator can add it (NEXUSRAG_MODEL_PRICES)."].join("\n"),
+        title: [...details, "This model has no price yet, so its cost is unknown and not counted in budgets. An administrator can add it (SMARTRAG_MODEL_PRICES)."].join("\n"),
       };
     case "mixed":
       return {

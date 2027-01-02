@@ -456,19 +456,19 @@ describe("preferences in the chat", () => {
       mode = useMode(start)[0];
       return null;
     }
-    localStorage.setItem("nexusrag_v2_mode", "Quick");
+    localStorage.setItem("smartrag_v2_mode", "Quick");
     render(<Probe />);
     expect(mode).toBe("Quick");
     cleanup();
     render(<Probe start="Research" />);
     expect(mode).toBe("Research");
-    expect(localStorage.getItem("nexusrag_v2_mode")).toBe("Research");
+    expect(localStorage.getItem("smartrag_v2_mode")).toBe("Research");
   });
 
   it("the big composer uses the preference once loaded", () => {
     get.mockResolvedValue({ skills: [] });
     usePrefs.setState({ loaded: true, ui: { ...UI_DEFAULTS, default_mode: "Quick" } });
-    localStorage.setItem("nexusrag_v2_mode", "Research");
+    localStorage.setItem("smartrag_v2_mode", "Research");
     const qc = new QueryClient();
     render(
       <QueryClientProvider client={qc}>
@@ -476,13 +476,13 @@ describe("preferences in the chat", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByRole("button", { name: "Answer mode" }).textContent).toContain("Quick");
-    expect(localStorage.getItem("nexusrag_v2_mode")).toBe("Quick");
+    expect(localStorage.getItem("smartrag_v2_mode")).toBe("Quick");
   });
 
   it("the small composer keeps the last mode", () => {
     get.mockResolvedValue({ skills: [] });
     usePrefs.setState({ loaded: true, ui: { ...UI_DEFAULTS, default_mode: "Quick" } });
-    localStorage.setItem("nexusrag_v2_mode", "Research");
+    localStorage.setItem("smartrag_v2_mode", "Research");
     const qc = new QueryClient();
     render(
       <QueryClientProvider client={qc}>

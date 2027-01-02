@@ -38,8 +38,8 @@ import { useStream } from "./stream";
 import { Ic, LEVEL, useLayer } from "./ui";
 import "./v2.css";
 
-const SB_KEY = "nexusrag_v2_sidebar";
-const PANE_KEY = "nexusrag_v2_pane";
+const SB_KEY = "smartrag_v2_sidebar";
+const PANE_KEY = "smartrag_v2_pane";
 const PHONE = 640; // same width as the phone rules at the end of v2.css
 
 function useWidth() {

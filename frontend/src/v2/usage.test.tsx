@@ -108,7 +108,7 @@ describe("usage line", () => {
       estimated_cost_usd: null, unpriced_requests: 1 }))!;
     expect(l.text).toBe("gemini-3.8-flash · 13.2k tokens · no price set");
     expect(l.text).not.toMatch(/\$/);
-    expect(l.title).toContain("NEXUSRAG_MODEL_PRICES");
+    expect(l.title).toContain("SMARTRAG_MODEL_PRICES");
   });
 
   it("mixed: the priced part plus a note", () => {

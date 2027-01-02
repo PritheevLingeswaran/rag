@@ -9,7 +9,7 @@
  * The classic screens stay reachable in v2 mode (/knowledge-bases/:id and
  * /admin) for what v2 does not cover yet, such as workspace settings.
  */
-const KEY = "nexusrag_ui";
+const KEY = "smartrag_ui";
 
 export function readUiFlag(): boolean {
   try {

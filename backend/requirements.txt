@@ -29,7 +29,7 @@ openpyxl>=3.1.0             # .xlsx parsing (format_converters)
 # Document parsing (Marker — alternative, better math/formula, lighter GPU)
 # Not installed by default. Install with: pip install "marker-pdf[full]>=1.10.0"
 # (Docker: docker compose build --build-arg INSTALL_MARKER=true backend)
-# Activate with: NEXUSRAG_DOCUMENT_PARSER=marker
+# Activate with: SMARTRAG_DOCUMENT_PARSER=marker
 
 # Text processing
 langchain-text-splitters>=0.0.1
