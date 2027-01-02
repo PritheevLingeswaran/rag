@@ -43,23 +43,23 @@ def load_txt_file(file_path: Path) -> LoadedDocument:
 def load_pdf_file(file_path: Path) -> LoadedDocument:
     """Load a PDF file and extract text."""
     try:
-        from pypdf import PdfReader
+        try:
+            from pypdf import PdfReader  # the light version has this one
 
-        reader = PdfReader(str(file_path))
-        pages_text = []
+            pages_text = [page.extract_text() for page in PdfReader(str(file_path)).pages]
+        except ImportError:
+            from pypdfium2 import PdfDocument  # the full version has this one
 
-        for page in reader.pages:
-            text = page.extract_text()
-            if text:
-                pages_text.append(text)
+            with PdfDocument(file_path) as pdf:
+                pages_text = [page.get_textpage().get_text_range().replace("\r\n", "\n") for page in pdf]
 
-        content = "\n\n".join(pages_text)
+        content = "\n\n".join(text for text in pages_text if text)
 
         return LoadedDocument(
             content=content,
             source=str(file_path),
             file_type="pdf",
-            page_count=len(reader.pages)
+            page_count=len(pages_text)
         )
     except Exception as e:
         logger.error(f"Error loading PDF {file_path}: {e}")
