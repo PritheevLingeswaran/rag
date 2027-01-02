@@ -14,7 +14,17 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from fastapi import HTTPException, status
+
 from app.services.llm.base import EmbeddingProvider, LLMProvider
+
+
+class NotConfigured(HTTPException, ValueError):
+    """The AI cannot be used with these settings. As an HTTP error its text
+    reaches the person who asked, not only the log."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(status.HTTP_503_SERVICE_UNAVAILABLE, message)
 
 
 @lru_cache
@@ -28,7 +38,7 @@ def get_llm_provider() -> LLMProvider:
         from app.services.llm.gemini import GeminiLLMProvider
 
         if not settings.GOOGLE_AI_API_KEY:
-            raise ValueError("GOOGLE_AI_API_KEY is required when LLM_PROVIDER=gemini")
+            raise NotConfigured("No AI key is set: add GOOGLE_AI_API_KEY to the settings of this server (.env) and restart it")
         return GeminiLLMProvider(
             api_key=settings.GOOGLE_AI_API_KEY,
             model=settings.LLM_MODEL_FAST,
@@ -47,7 +57,7 @@ def get_llm_provider() -> LLMProvider:
         from app.services.llm.anthropic import AnthropicLLMProvider
 
         if not settings.ANTHROPIC_API_KEY:
-            raise ValueError("ANTHROPIC_API_KEY is required when LLM_PROVIDER=anthropic")
+            raise NotConfigured("No AI key is set: add ANTHROPIC_API_KEY to the settings of this server (.env) and restart it")
         return AnthropicLLMProvider(
             api_key=settings.ANTHROPIC_API_KEY,
             model=settings.ANTHROPIC_MODEL,
@@ -56,7 +66,7 @@ def get_llm_provider() -> LLMProvider:
             base_url=settings.ANTHROPIC_BASE_URL or None,
         )
 
-    raise ValueError(
+    raise NotConfigured(
         f"Unknown LLM_PROVIDER: {provider!r}. Supported: gemini, ollama, anthropic"
     )
 
@@ -72,7 +82,7 @@ def get_embedding_provider() -> EmbeddingProvider:
         from app.services.llm.gemini import GeminiEmbeddingProvider
 
         if not settings.GOOGLE_AI_API_KEY:
-            raise ValueError("GOOGLE_AI_API_KEY is required when KG_EMBEDDING_PROVIDER=gemini")
+            raise NotConfigured("GOOGLE_AI_API_KEY is required when KG_EMBEDDING_PROVIDER=gemini")
         return GeminiEmbeddingProvider(
             api_key=settings.GOOGLE_AI_API_KEY,
             model=settings.KG_EMBEDDING_MODEL,
@@ -93,7 +103,7 @@ def get_embedding_provider() -> EmbeddingProvider:
             model=settings.KG_EMBEDDING_MODEL,
         )
 
-    raise ValueError(
+    raise NotConfigured(
         f"Unknown KG_EMBEDDING_PROVIDER: {provider!r}. "
         "Supported: gemini, ollama, sentence_transformers"
     )
@@ -130,14 +140,14 @@ def get_chat_provider(kb) -> LLMProvider:
         from app.core.auth import decrypt_secret
         key = decrypt_secret(kb.chat_api_key_enc)
         if key is None:
-            raise ValueError("The workspace API key cannot be decrypted; an owner must set it again")
+            raise NotConfigured("The workspace API key cannot be decrypted; an owner must set it again")
     provider = kb.chat_provider.lower()
     if provider == "anthropic":
         from app.services.llm.anthropic import AnthropicLLMProvider
 
         key = key or settings.ANTHROPIC_API_KEY
         if not key:
-            raise ValueError("No Anthropic API key for this workspace")
+            raise NotConfigured("No Anthropic API key for this workspace")
         llm: LLMProvider = AnthropicLLMProvider(
             api_key=key, model=kb.chat_model or settings.ANTHROPIC_MODEL, effort=settings.ANTHROPIC_EFFORT,
             enable_fallback=settings.ANTHROPIC_ENABLE_FALLBACK, base_url=settings.ANTHROPIC_BASE_URL or None)
@@ -146,7 +156,7 @@ def get_chat_provider(kb) -> LLMProvider:
 
         key = key or settings.GOOGLE_AI_API_KEY
         if not key:
-            raise ValueError("No Google AI API key for this workspace")
+            raise NotConfigured("No Google AI API key for this workspace")
         llm = GeminiLLMProvider(api_key=key, model=kb.chat_model or settings.LLM_MODEL_FAST,
                                 thinking_level=settings.LLM_THINKING_LEVEL)
     elif provider == "ollama":
@@ -154,7 +164,7 @@ def get_chat_provider(kb) -> LLMProvider:
 
         llm = OllamaLLMProvider(host=settings.OLLAMA_HOST, model=kb.chat_model or settings.OLLAMA_MODEL)
     else:
-        raise ValueError(f"Unknown workspace chat provider {provider!r}")
+        raise NotConfigured(f"Unknown workspace chat provider {provider!r}")
     _workspace_providers[kb.id] = (signature, llm)
     return llm
 
@@ -164,6 +174,7 @@ __all__ = [
     "get_chat_provider",
     "clear_workspace_provider_cache",
     "get_embedding_provider",
+    "NotConfigured",
     "LLMProvider",
     "EmbeddingProvider",
 ]
