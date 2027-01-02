@@ -43,7 +43,7 @@ def fakes(monkeypatch):
     e, r = FakeEmbedder(), FakeReranker()
     monkeypatch.setattr(embedder, "get_embedding_service", lambda: e)
     monkeypatch.setattr(reranker, "get_reranker_service", lambda: r)
-    monkeypatch.setattr(settings, "NEXUSRAG_WARM_MODELS", True)
+    monkeypatch.setattr(settings, "SMARTRAG_WARM_MODELS", True)
     monkeypatch.setattr(warmup, "_task", None)
     monkeypatch.setattr(warmup, "_state", {"status": "off", "seconds": None, "error": None})
     return e, r
@@ -79,7 +79,7 @@ async def test_a_failure_is_reported_and_does_not_raise(fakes, monkeypatch):
 
 async def test_it_can_be_turned_off(fakes, monkeypatch):
     e, r = fakes
-    monkeypatch.setattr(settings, "NEXUSRAG_WARM_MODELS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_WARM_MODELS", False)
     assert warmup.start() is None
     await asyncio.sleep(0.05)
     assert e.calls == [] and r.calls == [] and warmup.status()["status"] == "off"
@@ -130,7 +130,7 @@ def test_the_reranker_is_constructed_once_under_concurrent_first_use(monkeypatch
 
 
 def test_tests_never_warm_real_models():
-    assert settings.NEXUSRAG_WARM_MODELS is False
+    assert settings.SMARTRAG_WARM_MODELS is False
 
 
 async def test_the_api_start_up_starts_the_warm_up(monkeypatch):
@@ -138,9 +138,9 @@ async def test_the_api_start_up_starts_the_warm_up(monkeypatch):
     from app.services import connectors, ingestion_queue, retention
     started = []
     monkeypatch.setenv("AUTO_CREATE_TABLES", "false")
-    monkeypatch.setattr(settings, "NEXUSRAG_INGESTION_WORKER_ENABLED", False)
-    monkeypatch.setattr(settings, "NEXUSRAG_CONNECTOR_SCHEDULER_ENABLED", False)
-    monkeypatch.setattr(settings, "NEXUSRAG_RETENTION_ENABLED", False)
+    monkeypatch.setattr(settings, "SMARTRAG_INGESTION_WORKER_ENABLED", False)
+    monkeypatch.setattr(settings, "SMARTRAG_CONNECTOR_SCHEDULER_ENABLED", False)
+    monkeypatch.setattr(settings, "SMARTRAG_RETENTION_ENABLED", False)
     monkeypatch.setattr(warmup, "start", lambda: started.append(True))
     for mod, name in ((retention, "stop"), (connectors, "stop_scheduler"), (ingestion_queue, "stop_worker")):
         async def _noop():

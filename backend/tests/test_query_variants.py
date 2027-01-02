@@ -88,7 +88,7 @@ async def test_rewrite_modes(monkeypatch):
     provider = RewritingProvider([], '{"query": "q1", "alternatives": ["q2", "q3", "q4", "q5"]}')
     assert await rewrite_search_queries("m", [], provider=provider, mode="off") == ["m"]
     assert await rewrite_search_queries("m", [], provider=provider, mode="auto") == ["m"]
-    monkeypatch.setattr(settings, "NEXUSRAG_MAX_QUERY_VARIANTS", 3)
+    monkeypatch.setattr(settings, "SMARTRAG_MAX_QUERY_VARIANTS", 3)
     assert await rewrite_search_queries("m", [], provider=provider, mode="always") == ["q1", "q2", "q3"]
 
 

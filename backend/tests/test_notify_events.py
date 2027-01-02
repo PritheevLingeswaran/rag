@@ -86,7 +86,7 @@ async def _docs(env, ws, uploader, names) -> list[int]:
 def fast(monkeypatch):
     from app.services import ingestion_queue as iq
     monkeypatch.setattr(iq, "retry_delay_seconds", lambda attempt: 0)
-    monkeypatch.setattr(settings, "NEXUSRAG_INGESTION_POLL_SECONDS", 0.05)
+    monkeypatch.setattr(settings, "SMARTRAG_INGESTION_POLL_SECONDS", 0.05)
 
 
 async def test_documents_ready_go_to_the_uploader_folded_per_workspace(env, fast):
@@ -160,7 +160,7 @@ DOCLING = ("Conversion failed for: 28b07e22-778c-4d5d-94d8-aa2205e7b39b.pdf with
      "no page could be fetched: s.example answered HTTP 500 (and 2 more)."),
     ("robots.txt does not allow https://s.example/private/x", "robots.txt does not allow s.example."),
     ("RuntimeError: parser broke\nTraceback (most recent call last):\n  File x", "RuntimeError: parser broke."),
-    ("could not open /var/lib/nexusrag/uploads/abc.pdf", "could not open."),
+    ("could not open /var/lib/smartrag/uploads/abc.pdf", "could not open."),
     ("bad row in 9f8e7d6c5b4a39281706f5e4d3c2b1a0ff", "bad row in."),
     ("x" * 250, "x" * 200 + "…"),
     ("", None), ("   ", None), (None, None),
@@ -259,7 +259,7 @@ async def test_connector_errors_go_to_owners_and_a_good_sync_clears_them(env, tm
 
 @pytest.fixture
 def mcp_srv(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", True)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", True)
     srv = ops_server(token="good-token").start()
     yield srv
     srv.stop()
@@ -444,8 +444,8 @@ async def _set_user_budget(env, who, usd):
 
 
 async def test_personal_budget_levels_once_each_and_used_up_reaches_admins(env, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_BUDGET_NOTICE_RATIO", 0.5)
-    monkeypatch.setattr(settings, "NEXUSRAG_BUDGET_WARN_RATIO", 0.8)
+    monkeypatch.setattr(settings, "SMARTRAG_BUDGET_NOTICE_RATIO", 0.5)
+    monkeypatch.setattr(settings, "SMARTRAG_BUDGET_WARN_RATIO", 0.8)
     ws = await _workspace(env, "alice", "W")
     await _set_user_budget(env, "alice", 10.0)
     await _spend(env, "alice", ws, 2.0)     # 20%: nothing
@@ -485,7 +485,7 @@ async def test_used_up_gets_through_even_when_turned_off(env):
 
 
 async def test_warn_only_budget_says_questions_still_go_through(env, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_BUDGET_ACTION", "warn")
+    monkeypatch.setattr(settings, "SMARTRAG_BUDGET_ACTION", "warn")
     ws = await _workspace(env, "alice", "W")
     await _set_user_budget(env, "alice", 1.0)
     await _spend(env, "alice", ws, 2.0)

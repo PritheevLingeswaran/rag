@@ -299,7 +299,7 @@ async def test_an_answer_without_sources_gets_none_without_a_model_call(env, fak
 async def test_starters_can_be_turned_off(env, use_provider, fake_retriever, monkeypatch):
     from app.core.config import settings
 
-    monkeypatch.setattr(settings, "NEXUSRAG_SUGGESTIONS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_SUGGESTIONS", False)
     ws = await _workspace(env, "alice", "starters-off")
     await _doc(env, ws, "alice")
     provider = use_provider(FlakyProvider(outcomes=[]))

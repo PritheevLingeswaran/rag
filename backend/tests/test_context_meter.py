@@ -16,7 +16,7 @@ from app.services.llm.types import LLMUsage, StreamChunk, ToolSpec
 
 @pytest.fixture(autouse=True)
 def _no_declared(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MODEL_CONTEXT", "")
+    monkeypatch.setattr(settings, "SMARTRAG_MODEL_CONTEXT", "")
     cx._declared.cache_clear()
     yield
     cx._declared.cache_clear()
@@ -209,7 +209,7 @@ def test_table_window(provider, model, size):
 
 
 def test_declared_window(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MODEL_CONTEXT",
+    monkeypatch.setattr(settings, "SMARTRAG_MODEL_CONTEXT",
                         '{"qwen2.5:1.5b": 32768, "claude-x": 5000, "bad": "big", "neg": -1, "flag": true}')
     assert cx.declared_window("qwen2.5:1.5b") == 32_768
     assert cx.declared_window("claude-x-20260101") == 5_000
@@ -219,7 +219,7 @@ def test_declared_window(monkeypatch):
 
 @pytest.mark.parametrize("raw", ["not json", "[1, 2]", "  "])
 def test_declared_window_ignores_bad_settings(monkeypatch, raw):
-    monkeypatch.setattr(settings, "NEXUSRAG_MODEL_CONTEXT", raw)
+    monkeypatch.setattr(settings, "SMARTRAG_MODEL_CONTEXT", raw)
     assert cx.declared_window("anything") is None
 
 
@@ -239,7 +239,7 @@ class _Asks:
 async def test_window_order(monkeypatch):
     asks = _Asks(answer=(300_000, "provider"))
     assert await window_for(asks, "claude-sonnet-5-5") == (300_000, "provider")
-    monkeypatch.setattr(settings, "NEXUSRAG_MODEL_CONTEXT", '{"claude-sonnet-5-5": 64000}')
+    monkeypatch.setattr(settings, "SMARTRAG_MODEL_CONTEXT", '{"claude-sonnet-5-5": 64000}')
     assert await window_for(asks, "claude-sonnet-5-5") == (64_000, "setting")
     assert asks.asked == ["claude-sonnet-5-5"]
 
@@ -394,7 +394,7 @@ async def test_agent_reports_the_context_of_its_largest_request(use_provider, fa
 async def test_results_are_not_counted_as_messages(use_provider, fake_search, monkeypatch, tool_set):
     """Search results sent back to the model are "Documents & tool results",
     in the single-search loop and in the loop with every tool."""
-    monkeypatch.setattr(settings, "NEXUSRAG_AGENT_TOOLS", tool_set)
+    monkeypatch.setattr(settings, "SMARTRAG_AGENT_TOOLS", tool_set)
     use_provider(_Windowed([
         _with_usage(tool_turn("revenue"), _usage(input_tokens=2_000)),
         text_turn("Revenue was 10.", usage=_usage(input_tokens=4_000)),

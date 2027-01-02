@@ -41,7 +41,7 @@ def uploads(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def fast_queue(monkeypatch):
     monkeypatch.setattr(iq, "retry_delay_seconds", lambda attempt: 0)
-    monkeypatch.setattr(settings, "NEXUSRAG_INGESTION_POLL_SECONDS", 0.05)
+    monkeypatch.setattr(settings, "SMARTRAG_INGESTION_POLL_SECONDS", 0.05)
 
 
 async def make_docs(sf, n: int = 1, uploads=None) -> list[int]:
@@ -236,7 +236,7 @@ async def test_permanent_error_is_not_retried(sf):
 
 
 async def test_job_timeout_counts_as_failed_attempt(sf, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_INGESTION_JOB_TIMEOUT_MINUTES", 0.001)  # 60ms
+    monkeypatch.setattr(settings, "SMARTRAG_INGESTION_JOB_TIMEOUT_MINUTES", 0.001)  # 60ms
     (doc_id,) = await make_docs(sf)
     (job_id,) = await enqueue_ids(sf, [doc_id], max_attempts=1)
     await iq.IngestionWorker(sf, Processor(delay=1.0)).run_until_idle()

@@ -1,5 +1,5 @@
 """
-Shared fixtures for the NexusRAG backend test suite.
+Shared fixtures for the smart-rag backend test suite.
 
 The suite runs without Postgres, ChromaDB, model downloads or LLM APIs:
 the LLM provider and document retrieval are replaced with scripted fakes.
@@ -20,7 +20,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 # Deterministic settings, independent of any local .env
 os.environ.setdefault("LLM_PROVIDER", "gemini")
 os.environ.setdefault("GOOGLE_AI_API_KEY", "test-key")
-os.environ.setdefault("NEXUSRAG_WARM_MODELS", "false")  # never load real models in tests
+os.environ.setdefault("SMARTRAG_WARM_MODELS", "false")  # never load real models in tests
 
 # The vector store imports chromadb, which the light test environment does not
 # install; tests never talk to Chroma, so a stub module is enough.
@@ -43,7 +43,7 @@ except ImportError:  # pragma: no cover
 
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
-    "postgresql+asyncpg://postgres:postgres@localhost:5432/nexusrag_test",
+    "postgresql+asyncpg://postgres:postgres@localhost:5432/smartrag_test",
 )
 
 from app.schemas.rag import ChatImageRef, ChatSourceChunk  # noqa: E402

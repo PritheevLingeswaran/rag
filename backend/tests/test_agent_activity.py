@@ -40,11 +40,11 @@ async def _clean_runs():
 
 @pytest.fixture
 def tools_on(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_AGENT_TOOLS", "all")
-    monkeypatch.setattr(settings, "NEXUSRAG_SEARCH_MODE", "semantic")
-    monkeypatch.setattr(settings, "NEXUSRAG_CHAT_CHARTS", False)
-    monkeypatch.setattr(settings, "NEXUSRAG_SUGGESTIONS", False)
-    monkeypatch.setattr(settings, "NEXUSRAG_FREQUENT_QUESTIONS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_AGENT_TOOLS", "all")
+    monkeypatch.setattr(settings, "SMARTRAG_SEARCH_MODE", "semantic")
+    monkeypatch.setattr(settings, "SMARTRAG_CHAT_CHARTS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_SUGGESTIONS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_FREQUENT_QUESTIONS", False)
 
 
 def _events(text: str) -> list[tuple[str, dict]]:
@@ -296,7 +296,7 @@ async def test_forced_search_is_recorded_too(env, fake_search, use_provider, mon
 
 
 async def test_outside_tool_records_say_how_the_call_was_let_through(env, setup, use_provider, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_APPROVAL_WAIT", 0.3)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_APPROVAL_WAIT", 0.3)
     srv = setup()
     ws = await _workspace(env, "alice", "A")
     await _connect(env, ws, srv, policies={"ticket_status": "auto", "post_note": "ask"})
@@ -392,8 +392,8 @@ async def test_web_and_data_workers_record_their_server_tool_calls(env, monkeypa
 
     from app.models.document import Document, DocumentStatus
 
-    monkeypatch.setattr(settings, "NEXUSRAG_WEB_SEARCH_ENABLED", True)
-    monkeypatch.setattr(settings, "NEXUSRAG_CODE_EXECUTION_ENABLED", True)
+    monkeypatch.setattr(settings, "SMARTRAG_WEB_SEARCH_ENABLED", True)
+    monkeypatch.setattr(settings, "SMARTRAG_CODE_EXECUTION_ENABLED", True)
     ws = await _workspace(env, "alice", "analysis")
     await env.client.put(f"/api/v1/workspaces/{ws}", headers=env.h("alice"), json={
         "allow_web_search": True, "allow_code_execution": True})

@@ -249,7 +249,7 @@ class KeywordReranker:
 
 async def test_hybrid_recovers_chunk_that_vector_search_missed(ws, monkeypatch):
     sf, kb_id, doc_id = ws
-    monkeypatch.setattr(settings, "NEXUSRAG_VECTOR_PREFETCH", 3)
+    monkeypatch.setattr(settings, "SMARTRAG_VECTOR_PREFETCH", 3)
     store = FakeVectorStore(doc_id, order=[2, 0, 3])  # never returns chunk 1
     async with sf() as db:
         retriever = DeepRetriever(kb_id, None, store, FakeEmbedder(), db=db,
@@ -257,7 +257,7 @@ async def test_hybrid_recovers_chunk_that_vector_search_missed(ws, monkeypatch):
         result = await retriever.query("lidar kit LX-220", top_k=2, include_images=False)
         assert result.chunks[0].chunk_index == 1  # only lexical found it
 
-        monkeypatch.setattr(settings, "NEXUSRAG_HYBRID_SEARCH", False)
+        monkeypatch.setattr(settings, "SMARTRAG_HYBRID_SEARCH", False)
         vector_only = await retriever.query("lidar kit LX-220", top_k=2, include_images=False)
         assert 1 not in [c.chunk_index for c in vector_only.chunks]
 
@@ -314,7 +314,7 @@ async def test_reranker_sees_chunk_context(ws):
 async def test_first_stage_fuses_both_paths_without_reranking(ws, monkeypatch):
     """The suggestion gate checks findability with the first stage alone."""
     sf, kb_id, doc_id = ws
-    monkeypatch.setattr(settings, "NEXUSRAG_VECTOR_PREFETCH", 3)
+    monkeypatch.setattr(settings, "SMARTRAG_VECTOR_PREFETCH", 3)
     store = FakeVectorStore(doc_id, order=[2, 0, 3])  # never returns chunk 1
 
     class NoRerank:

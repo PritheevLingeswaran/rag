@@ -298,7 +298,7 @@ async def test_deactivated_people_get_nothing(env):
 
 async def test_without_sign_in_everything_goes_to_the_local_user(env, monkeypatch):
     from app.core.config import settings
-    monkeypatch.setattr(settings, "NEXUSRAG_AUTH_MODE", "none")
+    monkeypatch.setattr(settings, "SMARTRAG_AUTH_MODE", "none")
     async with env.sf() as db:
         assert await svc.admins(db) == [None]
         assert await svc.workspace_owners(db, 1) == [None]
@@ -497,7 +497,7 @@ async def test_retention_pass_purges_notifications(env, monkeypatch):
     from app.core.config import settings
     from app.models.notification import Notification
     from app.services import retention
-    monkeypatch.setattr(settings, "NEXUSRAG_NOTIFICATION_RETENTION_DAYS", 30)
+    monkeypatch.setattr(settings, "SMARTRAG_NOTIFICATION_RETENTION_DAYS", 30)
     async with env.sf() as db:
         db.add(Notification(user_id=env.users["alice"], kind="ingest.done", title="old",
                             created_at=datetime.utcnow() - timedelta(days=40), read_at=datetime.utcnow()))

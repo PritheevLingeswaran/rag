@@ -23,7 +23,7 @@ def root(tmp_path, monkeypatch):
     outside = tmp_path / "outside.md"
     outside.write_text("nope")
     os.symlink(outside, base / "link.md")
-    monkeypatch.setattr(settings, "NEXUSRAG_CONNECTOR_ROOTS", str(base))
+    monkeypatch.setattr(settings, "SMARTRAG_CONNECTOR_ROOTS", str(base))
     return base
 
 
@@ -32,7 +32,7 @@ def test_folder_must_be_under_allowed_roots(root, tmp_path, monkeypatch):
     for bad in (str(tmp_path), "/etc", str(root / ".." / "outside.md"), str(root / "missing")):
         with pytest.raises(ConnectorError):
             svc.validate_folder(bad)
-    monkeypatch.setattr(settings, "NEXUSRAG_CONNECTOR_ROOTS", "")
+    monkeypatch.setattr(settings, "SMARTRAG_CONNECTOR_ROOTS", "")
     with pytest.raises(ConnectorError, match="disabled"):
         svc.validate_folder(str(root))
 
@@ -51,7 +51,7 @@ def test_folder_items_skip_unsafe_files(root):
     "http://[::1]/", "file:///etc/passwd", "ftp://example.com/x", "http://user:pw@example.com/", "gopher://x",
 ])
 def test_ssrf_guard(url, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_CONNECTOR_ALLOW_PRIVATE_URLS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_CONNECTOR_ALLOW_PRIVATE_URLS", False)
     with pytest.raises(ConnectorError):
         svc.check_url(url)
 
@@ -59,7 +59,7 @@ def test_ssrf_guard(url, monkeypatch):
 def test_validate_web_config(monkeypatch):
     monkeypatch.setattr(svc, "check_url", lambda u: u)
     cfg = svc.validate_config("web", {"urls": ["https://a.example/x"], "max_pages": 10_000})
-    assert cfg["max_pages"] == settings.NEXUSRAG_CONNECTOR_MAX_PAGES
+    assert cfg["max_pages"] == settings.SMARTRAG_CONNECTOR_MAX_PAGES
     with pytest.raises(ConnectorError):
         svc.validate_config("web", {})
     with pytest.raises(ConnectorError):

@@ -20,9 +20,9 @@ from app.services.llm.types import StreamChunk
 
 @pytest.fixture
 def tools_on(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_AGENT_TOOLS", "all")
-    monkeypatch.setattr(settings, "NEXUSRAG_SEARCH_MODE", "semantic")
-    monkeypatch.setattr(settings, "NEXUSRAG_CHAT_CHARTS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_AGENT_TOOLS", "all")
+    monkeypatch.setattr(settings, "SMARTRAG_SEARCH_MODE", "semantic")
+    monkeypatch.setattr(settings, "SMARTRAG_CHAT_CHARTS", False)
 
 
 def think(text: str) -> StreamChunk:

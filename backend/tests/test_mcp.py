@@ -118,16 +118,16 @@ async def test_address_is_normalised(dns):
 
 
 async def test_setting_decides_by_default(dns, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", False)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", False)
     with pytest.raises(mc.AddressError):
         await mc.check_address("https://10.0.0.1/mcp")
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", True)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", True)
     assert await mc.check_address("http://10.0.0.1/mcp")
 
 
 async def test_connect_checks_the_address_again(dns, monkeypatch):
     """A saved server whose name now points inside is not connected to."""
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", False)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", False)
     server = SimpleNamespace(name="ops", url="https://evil.example.com/mcp", auth_header=None, auth_value_enc=None)
     with pytest.raises(mc.AddressError):
         async with mc.connect(server):
@@ -370,7 +370,7 @@ def test_result_text():
 
 @pytest.fixture
 def live(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", True)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", True)
     srv = ops_server(token="good-token").start()
     yield srv
     srv.stop()
@@ -415,7 +415,7 @@ async def test_connection_problems_are_explained(live, auth, path, reason):
 
 
 async def test_nothing_listening(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", True)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", True)
     with pytest.raises(mc.McpError) as e:
         async with mc.connect(_saved("http://127.0.0.1:9/mcp")):
             pass
@@ -520,7 +520,7 @@ async def test_a_server_that_does_not_answer_is_not_added(env, live, auth, path,
 
 
 async def test_private_addresses_are_refused_when_not_allowed(env, live, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", False)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", False)
     ws = await _workspace(env, "alice", "A")
     r = await _add(env, ws, live.url)
     assert r.status_code == 422 and "https" in r.text
@@ -550,7 +550,7 @@ async def test_duplicate_names_and_reserved_headers(env, live):
 
 
 async def test_custom_auth_header(env, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", True)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", True)
     srv = LiveMcpServer("Keyed")
     seen = {}
 
@@ -699,7 +699,7 @@ async def test_patch_auth_rename_disable_and_delete(env, live):
 
 
 async def test_switched_off_feature(env, live, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP", False)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP", False)
     ws = await _workspace(env, "alice", "A")
     r = await _add(env, ws, live.url)
     assert r.status_code == 404

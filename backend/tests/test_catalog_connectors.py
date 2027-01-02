@@ -77,7 +77,7 @@ def test_a_usable_remote_server_is_shown_with_its_details():
     [],
     None,
 ])
-def test_servers_nexusrag_cannot_connect_to_are_not_shown(remotes):
+def test_servers_smartrag_cannot_connect_to_are_not_shown(remotes):
     r = rec("x/y")
     r["server"]["remotes"] = remotes
     assert reg.filter_entries([r]) == []
@@ -282,8 +282,8 @@ class FakeRegistry:
 @pytest.fixture
 def fake_registry(monkeypatch):
     srv = FakeRegistry([[rec("a/one"), rec("b/two", status="deprecated")], [rec("c/three")], [rec("d/four")]]).start()
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_REGISTRY_URL", srv.url + "/")
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_REGISTRY_TIMEOUT", 1.0)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_REGISTRY_URL", srv.url + "/")
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_REGISTRY_TIMEOUT", 1.0)
     reg.clear_cache()
     yield srv
     reg.clear_cache()
@@ -345,7 +345,7 @@ async def test_a_slow_registry_times_out(fake_registry):
 
 
 async def test_a_registry_that_trickles_is_cut_off_by_the_overall_limit(fake_registry, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_REGISTRY_TIMEOUT", 0.5)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_REGISTRY_TIMEOUT", 0.5)
     fake_registry.mode = "trickle"
     t0 = time.perf_counter()
     with pytest.raises(reg.RegistryError, match="in time"):
@@ -358,14 +358,14 @@ async def test_a_registry_that_is_down_is_an_error(monkeypatch):
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]
     s.close()
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_REGISTRY_URL", f"http://127.0.0.1:{port}")
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_REGISTRY_URL", f"http://127.0.0.1:{port}")
     reg.clear_cache()
     with pytest.raises(reg.RegistryError, match="did not answer"):
         await reg.search("x")
 
 
 async def test_the_registry_can_be_turned_off(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_REGISTRY_URL", "  ")
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_REGISTRY_URL", "  ")
     assert reg.base_url() is None
     with pytest.raises(reg.RegistryError, match="turned off"):
         await reg.search("x")
@@ -391,7 +391,7 @@ async def test_a_registry_that_fails_is_reported_and_the_catalog_still_works(env
 
 
 async def test_a_registry_turned_off_says_so(env, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_REGISTRY_URL", "")
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_REGISTRY_URL", "")
     r = await env.client.get(f"{API}/catalog/registry", headers=env.h("admin"))
     assert r.status_code == 409 and "turned off" in r.json()["detail"]
     assert (await env.client.get(f"{API}/catalog/connectors", headers=env.h("admin"))).json()["registry"] is False
@@ -403,7 +403,7 @@ async def test_a_registry_turned_off_says_so(env, monkeypatch):
 
 @pytest.fixture
 def live(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", True)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", True)
     srv = ops_server(token="good-token").start()
     yield srv
     srv.stop()
@@ -411,7 +411,7 @@ def live(monkeypatch):
 
 @pytest.fixture
 def open_server(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", True)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", True)
     srv = ops_server().start()
     yield srv
     srv.stop()
@@ -452,7 +452,7 @@ async def test_probe_is_for_admins_and_reports_failures(env, live):
 
 
 async def test_probe_applies_the_address_check(env, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", False)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", False)
     for url in ("http://127.0.0.1:9/mcp", "https://169.254.169.254/mcp", "https://10.0.0.1/mcp"):
         r = await env.client.post(f"{API}/catalog/connectors/probe", json={"url": url}, headers=env.h("admin"))
         # refused by the address check itself, before any connection is tried

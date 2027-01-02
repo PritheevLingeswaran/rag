@@ -359,7 +359,7 @@ async def test_search_results_are_fenced_and_redacted(use_provider, fake_search,
 def test_search_mode_resolution(monkeypatch):
     from app.core.config import settings
 
-    monkeypatch.setattr(settings, "NEXUSRAG_SEARCH_MODE", "files")
+    monkeypatch.setattr(settings, "SMARTRAG_SEARCH_MODE", "files")
     assert chat_agent.resolve_search_mode(None) == "files"
     assert chat_agent.resolve_search_mode("auto") == "hybrid"
     assert chat_agent.resolve_search_mode("bogus") == "semantic"

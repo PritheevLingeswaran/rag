@@ -91,7 +91,7 @@ def test_orchestrator_needs_a_strong_model(monkeypatch):
     kb = SimpleNamespace(chat_provider="anthropic", chat_model="claude-opus-5-5", chat_api_key_enc=None)
     assert research.orchestrator_model_for(kb) == "claude-opus-5-5"
     kb.chat_model = "claude-haiku-5-5"
-    monkeypatch.setattr(settings, "NEXUSRAG_RESEARCH_ORCHESTRATOR_MODEL", "claude-haiku-5-5")
+    monkeypatch.setattr(settings, "SMARTRAG_RESEARCH_ORCHESTRATOR_MODEL", "claude-haiku-5-5")
     assert research.orchestrator_model_for(kb) == "claude-sonnet-5-5"
 
 
@@ -321,7 +321,7 @@ def research_on(monkeypatch):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "test-anthropic-key")
-    monkeypatch.setattr(settings, "NEXUSRAG_RESEARCH_ENABLED", True)
+    monkeypatch.setattr(settings, "SMARTRAG_RESEARCH_ENABLED", True)
 
     def install(orch, worker):
         monkeypatch.setattr(research, "build_providers", lambda kb: (orch, worker))
@@ -427,8 +427,8 @@ async def test_web_and_code_execution_need_owner_and_server_opt_in(env, monkeypa
     c = (await caps()).json()
     assert c["web_search"] is False and c["code_execution"] is False
 
-    monkeypatch.setattr(settings, "NEXUSRAG_WEB_SEARCH_ENABLED", True)
-    monkeypatch.setattr(settings, "NEXUSRAG_CODE_EXECUTION_ENABLED", True)
+    monkeypatch.setattr(settings, "SMARTRAG_WEB_SEARCH_ENABLED", True)
+    monkeypatch.setattr(settings, "SMARTRAG_CODE_EXECUTION_ENABLED", True)
     c = (await caps()).json()
     assert c["web_search"] is True and c["code_execution"] is True and c["data_files"] == 1
 
@@ -478,8 +478,8 @@ async def test_data_and_web_workers(env, monkeypatch, research_on, fake_search, 
     from app.core.config import settings
     from app.models.document import Document, DocumentStatus
 
-    monkeypatch.setattr(settings, "NEXUSRAG_WEB_SEARCH_ENABLED", True)
-    monkeypatch.setattr(settings, "NEXUSRAG_CODE_EXECUTION_ENABLED", True)
+    monkeypatch.setattr(settings, "SMARTRAG_WEB_SEARCH_ENABLED", True)
+    monkeypatch.setattr(settings, "SMARTRAG_CODE_EXECUTION_ENABLED", True)
     ws = await _workspace(env, "alice", "analysis")
     await env.client.put(f"/api/v1/workspaces/{ws}", headers=env.h("alice"), json={
         "allow_web_search": True, "allow_code_execution": True, "web_allowed_domains": ["gso.gov.vn"]})

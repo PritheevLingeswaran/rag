@@ -696,7 +696,7 @@ async def test_switched_off_does_nothing(env, wish_embed, use_provider, monkeypa
     m = use_provider(WishModel())
     ws = await _workspace(env, "alice", "off")
     chat = await _new_chat(env, ws, "alice")
-    for flag in ("NEXUSRAG_SKILL_SUGGESTIONS", "NEXUSRAG_SKILLS"):
+    for flag in ("SMARTRAG_SKILL_SUGGESTIONS", "SMARTRAG_SKILLS"):
         monkeypatch.setattr(settings, flag, False)
         r = await env.client.get(url(ws, "/suggestion"), params={"message_id": await _turn(
             env, ws, "alice", chat, LASTING_TABLE)}, headers=env.h("alice"))

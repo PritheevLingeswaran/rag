@@ -395,7 +395,7 @@ async def test_followups_skip_documents_the_caller_cannot_read(env, fake_search,
 async def test_followups_can_be_turned_off(env, fake_search, use_provider, monkeypatch):
     from app.core.config import settings
 
-    monkeypatch.setattr(settings, "NEXUSRAG_SUGGESTIONS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_SUGGESTIONS", False)
     ws = await _workspace(env, "alice", "off")
     d = await _doc(env, ws, "alice")
     provider = use_provider(JSONProvider([text_turn("ok")]))

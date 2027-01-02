@@ -222,7 +222,7 @@ def test_unpack_zip_keeps_text_files_and_says_what_it_dropped(prefix):
     assert u.skill.body == GOOD_BODY
     assert u.files == {"references/terms.md": "Gross margin = gross profit / revenue", "assets/table.csv": "a,b"}
     dropped = "\n".join(u.dropped)
-    assert "scripts/run.py: NexusRAG does not run code" in dropped
+    assert "scripts/run.py: smart-rag does not run code" in dropped
     assert "references/logo.png: not a text file" in dropped
     assert "notes.md: only files under references/" in dropped
     assert "LICENSE" not in dropped and "MACOSX" not in dropped and "DS_Store" not in dropped
@@ -348,9 +348,9 @@ def test_prompt_overhead_per_skill_is_small():
 
 @pytest.fixture
 def all_tools(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_AGENT_TOOLS", "all")
-    monkeypatch.setattr(settings, "NEXUSRAG_SEARCH_MODE", "semantic")
-    monkeypatch.setattr(settings, "NEXUSRAG_CHAT_CHARTS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_AGENT_TOOLS", "all")
+    monkeypatch.setattr(settings, "SMARTRAG_SEARCH_MODE", "semantic")
+    monkeypatch.setattr(settings, "SMARTRAG_CHAT_CHARTS", False)
 
 
 async def test_agent_offers_skills_and_loads_one(use_provider, fake_search, all_tools):
@@ -421,7 +421,7 @@ def test_chosen_section_says_the_skill_is_already_loaded():
 
 async def test_chosen_skill_works_with_single_search_tool_providers(use_provider, fake_search, monkeypatch):
     """/name does not need the full tool set: Ollama-style providers follow it too."""
-    monkeypatch.setattr(settings, "NEXUSRAG_AGENT_TOOLS", "search")
+    monkeypatch.setattr(settings, "SMARTRAG_AGENT_TOOLS", "search")
     skill = ref()
     provider = use_provider(FakeProvider([text_turn("done")]))
     await run_agent("x", skills=[skill], chosen_skill=skill)
@@ -721,7 +721,7 @@ async def test_slash_name_picks_a_skill_in_chat(env, fake_search, use_provider, 
 async def test_skills_can_be_turned_off(env, fake_search, use_provider, all_tools, monkeypatch):
     ws = await _workspace(env, "alice", "off")
     await env.client.post(url(ws), json=payload(), headers=env.h("alice"))
-    monkeypatch.setattr(settings, "NEXUSRAG_SKILLS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_SKILLS", False)
     provider = use_provider(Claudeish([text_turn("done")]))
     await _chat(env, ws, "alice", "/board-brief x")
     assert "Skill" not in provider.calls[0]["system_prompt"]

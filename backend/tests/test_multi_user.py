@@ -72,11 +72,11 @@ async def env(pg_sessionmaker, monkeypatch):
     from app.core import audit
     from app.core.config import settings
 
-    monkeypatch.setattr(settings, "NEXUSRAG_AUTH_MODE", "required")
-    monkeypatch.setattr(settings, "NEXUSRAG_SECRET_KEY", SECRET)
-    monkeypatch.setattr(settings, "NEXUSRAG_API_KEYS", "")
-    monkeypatch.setattr(settings, "NEXUSRAG_ALLOW_SIGNUP", False)
-    monkeypatch.setattr(settings, "NEXUSRAG_DEFAULT_USER_MONTHLY_BUDGET_USD", 0.0)
+    monkeypatch.setattr(settings, "SMARTRAG_AUTH_MODE", "required")
+    monkeypatch.setattr(settings, "SMARTRAG_SECRET_KEY", SECRET)
+    monkeypatch.setattr(settings, "SMARTRAG_API_KEYS", "")
+    monkeypatch.setattr(settings, "SMARTRAG_ALLOW_SIGNUP", False)
+    monkeypatch.setattr(settings, "SMARTRAG_DEFAULT_USER_MONTHLY_BUDGET_USD", 0.0)
     monkeypatch.setattr(audit, "session_factory", pg_sessionmaker)
     auth_api._failures.clear()
 
@@ -106,9 +106,9 @@ async def test_first_account_takes_over_what_was_made_without_login(pg_sessionma
     from app.models.knowledge_base import KnowledgeBase
     from app.models.notification import UserPreference
 
-    monkeypatch.setattr(settings, "NEXUSRAG_AUTH_MODE", "required")
-    monkeypatch.setattr(settings, "NEXUSRAG_SECRET_KEY", SECRET)
-    monkeypatch.setattr(settings, "NEXUSRAG_ALLOW_SIGNUP", True)
+    monkeypatch.setattr(settings, "SMARTRAG_AUTH_MODE", "required")
+    monkeypatch.setattr(settings, "SMARTRAG_SECRET_KEY", SECRET)
+    monkeypatch.setattr(settings, "SMARTRAG_ALLOW_SIGNUP", True)
     monkeypatch.setattr(audit, "session_factory", pg_sessionmaker)
     async with pg_sessionmaker() as db:
         kb = KnowledgeBase(name="old")
@@ -217,7 +217,7 @@ async def test_api_token_lifecycle(env):
     r = await env.client.post("/api/v1/auth/tokens", json={"name": "ci"}, headers=env.h("alice"))
     assert r.status_code in (200, 201), r.text
     raw, tid = r.json()["token"], r.json()["id"]
-    assert raw.startswith("nrg_")
+    assert raw.startswith("srg_")
     r = await env.client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {raw}"})
     assert r.status_code == 200 and r.json()["email"] == ALICE[0]
     # only the hash is stored
@@ -518,18 +518,18 @@ async def test_viewer_and_editor_roles(env):
 # ---------------------------------------------------------------------------
 
 class _CaptureRAG:
-    """Stands in for NexusRAGService.query_deep and records the filter."""
+    """Stands in for SmartRagService.query_deep and records the filter."""
 
     def __init__(self):
         self.calls: list = []
 
     def install(self, monkeypatch):
         import app.api.rag as rag_api
-        from app.services.nexus_rag_service import NexusRAGService
+        from app.services.smart_rag_service import SmartRagService
 
         capture = self
 
-        class Fake(NexusRAGService):
+        class Fake(SmartRagService):
             def __init__(self):
                 pass
 
@@ -688,7 +688,7 @@ async def test_retention_purges_expired_rows(env, monkeypatch):
                      status_code=200),
         ])
         await db.commit()
-    monkeypatch.setattr(settings, "NEXUSRAG_AUDIT_RETENTION_DAYS", 365)
+    monkeypatch.setattr(settings, "SMARTRAG_AUDIT_RETENTION_DAYS", 365)
     async with env.sf() as db:
         stats = await retention.purge_once(db)
     assert stats["chat_messages"] == 1 and stats["audit_logs"] == 1
@@ -705,11 +705,11 @@ def test_secret_encryption_round_trip(monkeypatch):
     from app.core import auth as A
     from app.core.config import settings
 
-    monkeypatch.setattr(settings, "NEXUSRAG_SECRET_KEY", SECRET)
+    monkeypatch.setattr(settings, "SMARTRAG_SECRET_KEY", SECRET)
     enc = A.encrypt_secret("sk-ant-very-secret")
     assert "very-secret" not in enc
     assert A.decrypt_secret(enc) == "sk-ant-very-secret"
-    monkeypatch.setattr(settings, "NEXUSRAG_SECRET_KEY", "a-different-secret-" + "z" * 40)
+    monkeypatch.setattr(settings, "SMARTRAG_SECRET_KEY", "a-different-secret-" + "z" * 40)
     assert A.decrypt_secret(enc) is None
 
 
@@ -773,14 +773,14 @@ async def test_index_time_pii_redaction(env):
     from types import SimpleNamespace
 
     from app.models.knowledge_base import KnowledgeBase
-    from app.services.nexus_rag_service import NexusRAGService
+    from app.services.smart_rag_service import SmartRagService
 
     ws = await _workspace(env, "alice", "pii")
     doc_id = await _doc(env, ws, "alice")
     text = "Contact jane.doe@example.com or +1 415 555 0134. key sk-ant-api03-" + "A" * 40
     parsed = SimpleNamespace(markdown=text, chunks=[SimpleNamespace(content=text)], tables=[], images=[])
     async with env.sf() as db:
-        svc = NexusRAGService.__new__(NexusRAGService)
+        svc = SmartRagService.__new__(SmartRagService)
         svc.db = db
         from app.models.document import Document
         doc = await db.get(Document, doc_id)
@@ -800,7 +800,7 @@ async def test_index_time_pii_redaction(env):
 ISSUER = "https://idp.test"
 
 
-def _idp(private_key, kid="k1", *, email="carol@corp.test", verified=True, aud="nexus-client",
+def _idp(private_key, kid="k1", *, email="carol@corp.test", verified=True, aud="smart-rag-client",
          nonce_override=None, alg="RS256"):
     import jwt as pyjwt
     from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: F401
@@ -846,11 +846,11 @@ def oidc_on(monkeypatch):
     from app.core.config import settings
     from app.services import oidc
 
-    monkeypatch.setattr(settings, "NEXUSRAG_OIDC_ISSUER", ISSUER)
-    monkeypatch.setattr(settings, "NEXUSRAG_OIDC_CLIENT_ID", "nexus-client")
-    monkeypatch.setattr(settings, "NEXUSRAG_OIDC_REDIRECT_URI", "http://t/api/v1/auth/oidc/callback")
-    monkeypatch.setattr(settings, "NEXUSRAG_FRONTEND_URL", "http://front")
-    monkeypatch.setattr(settings, "NEXUSRAG_OIDC_ALLOWED_DOMAINS", "corp.test")
+    monkeypatch.setattr(settings, "SMARTRAG_OIDC_ISSUER", ISSUER)
+    monkeypatch.setattr(settings, "SMARTRAG_OIDC_CLIENT_ID", "smart-rag-client")
+    monkeypatch.setattr(settings, "SMARTRAG_OIDC_REDIRECT_URI", "http://t/api/v1/auth/oidc/callback")
+    monkeypatch.setattr(settings, "SMARTRAG_FRONTEND_URL", "http://front")
+    monkeypatch.setattr(settings, "SMARTRAG_OIDC_ALLOWED_DOMAINS", "corp.test")
     oidc._discovery_cache.clear()
     oidc._jwks_cache.clear()
 

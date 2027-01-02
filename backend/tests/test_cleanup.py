@@ -149,7 +149,7 @@ async def test_the_worker_runs_the_cleanup(pg_sessionmaker, monkeypatch):
     async def clean(sf):
         ran.set()
     monkeypatch.setattr(ingestion_queue, "CLEANUP_SECONDS", 0)
-    monkeypatch.setattr(settings, "NEXUSRAG_INGESTION_POLL_SECONDS", 0.05)
+    monkeypatch.setattr(settings, "SMARTRAG_INGESTION_POLL_SECONDS", 0.05)
     worker = ingestion_queue.IngestionWorker(pg_sessionmaker, cleanup=clean)
     worker.start()
     await asyncio.wait_for(ran.wait(), 5)

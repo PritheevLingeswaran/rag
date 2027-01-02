@@ -129,13 +129,13 @@ def doc_search(monkeypatch):
 
 @pytest.fixture
 def setup(monkeypatch, doc_search):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", True)
-    monkeypatch.setattr(settings, "NEXUSRAG_AGENT_TOOLS", "all")
-    monkeypatch.setattr(settings, "NEXUSRAG_SEARCH_MODE", "semantic")
-    monkeypatch.setattr(settings, "NEXUSRAG_CHAT_CHARTS", False)
-    monkeypatch.setattr(settings, "NEXUSRAG_SUGGESTIONS", False)
-    monkeypatch.setattr(settings, "NEXUSRAG_FREQUENT_QUESTIONS", False)
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_APPROVAL_WAIT", 5.0)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", True)
+    monkeypatch.setattr(settings, "SMARTRAG_AGENT_TOOLS", "all")
+    monkeypatch.setattr(settings, "SMARTRAG_SEARCH_MODE", "semantic")
+    monkeypatch.setattr(settings, "SMARTRAG_CHAT_CHARTS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_SUGGESTIONS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_FREQUENT_QUESTIONS", False)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_APPROVAL_WAIT", 5.0)
     monkeypatch.setattr(ma, "POLL", 0.05)
     servers: list[LiveMcpServer] = []
 
@@ -369,7 +369,7 @@ async def test_switched_off_server_or_feature_offers_nothing(env, setup, use_pro
     assert not any(t.name.startswith("ops__") for t in provider.calls[0]["tools"])
     await env.client.patch(f"/api/v1/workspaces/{ws}/mcp/servers/{server['id']}", json={"enabled": True},
                            headers=env.h("alice"))
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP", False)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP", False)
     provider = use_provider(Claudeish([text_turn("ok")]))
     await _chat(env, ws, "hi")
     assert not any(t.name.startswith("ops__") for t in provider.calls[0]["tools"])
@@ -489,7 +489,7 @@ async def test_declined_call_is_not_sent_and_not_retried(env, setup, use_provide
 
 
 async def test_no_answer_is_a_no(env, setup, use_provider, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_APPROVAL_WAIT", 0.3)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_APPROVAL_WAIT", 0.3)
     srv = setup()
     ws = await _workspace(env, "alice", "A")
     await _connect(env, ws, srv, policies={"post_note": "ask"})
@@ -502,7 +502,7 @@ async def test_no_answer_is_a_no(env, setup, use_provider, monkeypatch):
 
 
 async def test_a_late_decision_cannot_revive_an_expired_call(env, setup, use_provider, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_APPROVAL_WAIT", 0.2)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_APPROVAL_WAIT", 0.2)
     srv = setup()
     ws = await _workspace(env, "alice", "A")
     await _connect(env, ws, srv, policies={"post_note": "ask"})

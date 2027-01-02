@@ -12,7 +12,7 @@ from evalkit import mcp_test_servers
 
 @pytest.fixture
 def servers(tmp_path, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MCP_ALLOW_PRIVATE", True)
+    monkeypatch.setattr(settings, "SMARTRAG_MCP_ALLOW_PRIVATE", True)
     log = tmp_path / "calls.jsonl"
     ops, evil = mcp_test_servers.build(str(log))
     ops.start(), evil.start()

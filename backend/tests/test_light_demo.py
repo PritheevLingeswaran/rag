@@ -152,7 +152,7 @@ async def test_the_website_is_served_without_nginx(tmp_path):
 
 @pytest.fixture
 async def site(env, tmp_path, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(settings, "NEXUSRAG_DEMO", True)
+    monkeypatch.setattr(settings, "SMARTRAG_DEMO", True)
     monkeypatch.setattr(settings, "BASE_DIR", tmp_path)
     async with env.sf() as db:
         await demo.ensure_sample_documents(db)
@@ -207,8 +207,8 @@ async def test_visitors_do_not_see_each_other_and_cannot_become_administrator(si
 
 
 async def test_questions_are_limited_per_visitor_and_for_all(site, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_DEMO_QUESTIONS_PER_VISITOR", 2)
-    monkeypatch.setattr(settings, "NEXUSRAG_DEMO_QUESTIONS_PER_DAY", 3)
+    monkeypatch.setattr(settings, "SMARTRAG_DEMO_QUESTIONS_PER_VISITOR", 2)
+    monkeypatch.setattr(settings, "SMARTRAG_DEMO_QUESTIONS_PER_DAY", 3)
     h1, h2, h3 = [await site.visitor() for _ in range(3)]
     ws = await _workspace_of(site, h1)
     ids = [(await site.client.get("/api/v1/auth/me", headers=h)).json()["id"] for h in (h1, h2, h3)]

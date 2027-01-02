@@ -338,7 +338,7 @@ async def test_read_and_list_tools_add_citable_sources(use_provider, fake_search
 
 
 async def test_step_limit_answers_from_gathered_results(use_provider, fake_search, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_AGENT_MAX_STEPS", 3)
+    monkeypatch.setattr(settings, "SMARTRAG_AGENT_MAX_STEPS", 3)
     provider = use_provider(Claudeish([
         calls_turn(("search_documents", {"query": "a"})),
         calls_turn(("calculate", {"expression": "1 + 1"})),
@@ -359,12 +359,12 @@ async def test_step_limit_answers_from_gathered_results(use_provider, fake_searc
 
 
 async def test_tool_mode_setting(use_provider, fake_search, monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_AGENT_TOOLS", "search")
+    monkeypatch.setattr(settings, "SMARTRAG_AGENT_TOOLS", "search")
     provider = use_provider(Claudeish([text_turn("hi")]))
     await run_agent("hello")
     assert provider.calls[0]["tools"] == [chat_agent.SEARCH_DOCUMENTS_TOOL]
 
-    monkeypatch.setattr(settings, "NEXUSRAG_AGENT_TOOLS", "all")
+    monkeypatch.setattr(settings, "SMARTRAG_AGENT_TOOLS", "all")
     provider = use_provider(FakeProvider([text_turn("hi")]))
     await run_agent("hello")
     assert provider.calls[0]["tools"] == chat_agent.AGENT_TOOLS

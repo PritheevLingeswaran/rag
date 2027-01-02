@@ -32,7 +32,7 @@ class FakeProvider:
 
 
 async def test_one_context_per_chunk_first_call_alone(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_CONTEXTUAL_CONCURRENCY", 3)
+    monkeypatch.setattr(settings, "SMARTRAG_CONTEXTUAL_CONCURRENCY", 3)
     provider = FakeProvider(fail_on="chunk-2")
     doc = "Helios report. " + " ".join(f"chunk-{i}" for i in range(6))
     chunks = [f"chunk-{i}" for i in range(6)]
@@ -50,7 +50,7 @@ async def test_one_context_per_chunk_first_call_alone(monkeypatch):
 
 
 async def test_long_documents_use_a_window_around_the_chunk(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_CONTEXTUAL_MAX_DOC_CHARS", 2000)
+    monkeypatch.setattr(settings, "SMARTRAG_CONTEXTUAL_MAX_DOC_CHARS", 2000)
     doc = "A" * 5000 + " needle chunk text " + "B" * 5000
     provider = FakeProvider()
     await cc.contextualize_chunks(doc, ["needle chunk text"], provider=provider)

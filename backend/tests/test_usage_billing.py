@@ -20,11 +20,11 @@ from app.services.llm.usage import estimate_cost_usd, price_request, record_usag
 
 @pytest.fixture(autouse=True)
 def _no_overrides(monkeypatch):
-    monkeypatch.setattr(settings, "NEXUSRAG_MODEL_PRICES", "")
+    monkeypatch.setattr(settings, "SMARTRAG_MODEL_PRICES", "")
 
 
 def _prices(monkeypatch, value: str) -> None:
-    monkeypatch.setattr(settings, "NEXUSRAG_MODEL_PRICES", value)
+    monkeypatch.setattr(settings, "SMARTRAG_MODEL_PRICES", value)
 
 
 # ---------------------------------------------------------------------------
@@ -351,11 +351,11 @@ async def test_user_budget_action_setting(env, monkeypatch, fake_search, use_pro
     ws = await _workspace(env, "alice", "user-warn")
     await _user_budget(env, "alice", 1.0)
     await _spend(env, "alice", ws, 1.0)
-    monkeypatch.setattr(settings, "NEXUSRAG_BUDGET_ACTION", "warn")
+    monkeypatch.setattr(settings, "SMARTRAG_BUDGET_ACTION", "warn")
     use_provider(FakeProvider([text_turn("ok")]))
     r = await env.client.post(f"/api/v1/rag/chat/{ws}/stream", json={"message": "hi"}, headers=env.h("alice"))
     assert r.status_code == 200
-    monkeypatch.setattr(settings, "NEXUSRAG_BUDGET_ACTION", "block")
+    monkeypatch.setattr(settings, "SMARTRAG_BUDGET_ACTION", "block")
     r = await env.client.post(f"/api/v1/rag/chat/{ws}/stream", json={"message": "hi"}, headers=env.h("alice"))
     assert r.status_code == 402
 
