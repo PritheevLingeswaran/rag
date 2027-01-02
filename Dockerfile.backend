@@ -22,7 +22,7 @@ COPY backend/requirements.lock .
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --timeout 60 --retries 10 --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.lock
 
-# Optional PDF parser (NEXUSRAG_DOCUMENT_PARSER=marker): docker compose build --build-arg INSTALL_MARKER=true backend
+# Optional PDF parser (SMARTRAG_DOCUMENT_PARSER=marker): docker compose build --build-arg INSTALL_MARKER=true backend
 ARG INSTALL_MARKER=false
 RUN --mount=type=cache,target=/root/.cache/pip \
     if [ "$INSTALL_MARKER" = true ]; then pip install --timeout 60 --retries 10 "marker-pdf[full]>=1.10.0"; fi

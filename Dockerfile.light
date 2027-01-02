@@ -27,25 +27,25 @@ COPY --from=web /app/dist /app/web
 RUN mkdir -p data/docling uploads && chown -R app:app data uploads
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MALLOC_ARENA_MAX=2 \
-    NEXUSRAG_WEB_DIR=/app/web \
-    NEXUSRAG_AUTH_MODE=required \
-    NEXUSRAG_VECTOR_STORE=postgres \
-    NEXUSRAG_EMBEDDING_MODEL=gemini-embedding-001 \
-    NEXUSRAG_RERANKER_MODEL= \
-    NEXUSRAG_DOCUMENT_PARSER=light \
-    NEXUSRAG_ENABLE_KG=false \
+    SMARTRAG_WEB_DIR=/app/web \
+    SMARTRAG_AUTH_MODE=required \
+    SMARTRAG_VECTOR_STORE=postgres \
+    SMARTRAG_EMBEDDING_MODEL=gemini-embedding-001 \
+    SMARTRAG_RERANKER_MODEL= \
+    SMARTRAG_DOCUMENT_PARSER=light \
+    SMARTRAG_ENABLE_KG=false \
     # loads the Google library at start, not at the first question
-    NEXUSRAG_WARM_MODELS=true \
+    SMARTRAG_WARM_MODELS=true \
     # one request to Google per question part is enough on a free plan
-    NEXUSRAG_SUGGESTIONS=false \
-    NEXUSRAG_FREQUENT_QUESTIONS=false \
-    NEXUSRAG_SKILL_SUGGESTIONS=false \
-    NEXUSRAG_MCP=false \
+    SMARTRAG_SUGGESTIONS=false \
+    SMARTRAG_FREQUENT_QUESTIONS=false \
+    SMARTRAG_SKILL_SUGGESTIONS=false \
+    SMARTRAG_MCP=false \
     # A free database sleeps when nobody asks it anything, and has limited hours:
     # no work by the clock. New documents wake the reader by themselves.
-    NEXUSRAG_INGESTION_POLL_SECONDS=3600 \
-    NEXUSRAG_CONNECTOR_SCHEDULER_ENABLED=false \
-    NEXUSRAG_RETENTION_INTERVAL_MINUTES=720
+    SMARTRAG_INGESTION_POLL_SECONDS=3600 \
+    SMARTRAG_CONNECTOR_SCHEDULER_ENABLED=false \
+    SMARTRAG_RETENTION_INTERVAL_MINUTES=720
 
 USER app
 EXPOSE 8080
