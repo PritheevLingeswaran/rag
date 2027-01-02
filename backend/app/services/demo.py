@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 GUEST = "demo"  # User.auth_provider
 GUEST_HOURS = 24
+QUESTION = "demo.question"  # AuditLog.action: one row per question, which visitors cannot delete
 MAX_QUESTION, MAX_HISTORY = 1000, 20_000  # characters
 WORKSPACE = "Sample company reports"
 DOCUMENTS = settings.BASE_DIR / "eval" / "corpus"
@@ -58,14 +59,15 @@ async def check_question(db, user_id: int, request) -> None:
     if sum(len(m.content) for m in request.history) > MAX_HISTORY:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This chat is long enough for the demo. Please start a new one.")
     since = datetime.utcnow() - timedelta(hours=24)
-    asked = select(func.count()).select_from(ChatMessage).join(User, User.id == ChatMessage.user_id).where(
-        User.auth_provider == GUEST, ChatMessage.role == "user", ChatMessage.created_at > since)
-    if (await db.execute(asked.where(User.id == user_id))).scalar_one() >= settings.SMARTRAG_DEMO_QUESTIONS_PER_VISITOR:
+    asked = select(func.count()).select_from(AuditLog).where(AuditLog.action == QUESTION, AuditLog.ts > since)
+    if (await db.execute(asked.where(AuditLog.user_id == user_id))).scalar_one() >= settings.SMARTRAG_DEMO_QUESTIONS_PER_VISITOR:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             "You have used all demo questions for today. Thank you for trying smart-rag!")
     if (await db.execute(asked)).scalar_one() >= settings.SMARTRAG_DEMO_QUESTIONS_PER_DAY:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             "The demo has reached its limit for today. Please come back tomorrow.")
+    db.add(AuditLog(user_id=user_id, actor="guest", action=QUESTION, method="POST", path="", status_code=200))
+    await db.commit()
 
 
 async def new_guest(db) -> User:
@@ -83,11 +85,13 @@ async def new_guest(db) -> User:
 
 
 async def purge_guests(db, now: datetime | None = None) -> int:
+    before = (now or datetime.utcnow()) - timedelta(hours=GUEST_HOURS)
     old = (await db.execute(select(User.id).where(
-        User.auth_provider == GUEST,
-        User.created_at < (now or datetime.utcnow()) - timedelta(hours=GUEST_HOURS)))).scalars().all()
-    for model in (ChatMessage, Chat, WorkspaceMember, AuditLog):
+        User.auth_provider == GUEST, User.created_at < before))).scalars().all()
+    for model in (ChatMessage, Chat, WorkspaceMember):
         await db.execute(delete(model).where(model.user_id.in_(old)))
+    await db.execute(delete(AuditLog).where(AuditLog.user_id.in_(old), AuditLog.action != QUESTION))
+    await db.execute(delete(AuditLog).where(AuditLog.action == QUESTION, AuditLog.ts < before))  # still count today
     await db.execute(delete(UserPreference).where(UserPreference.owner.in_([f"user:{i}" for i in old])))
     await db.execute(delete(User).where(User.id.in_(old)))
     return len(old)
