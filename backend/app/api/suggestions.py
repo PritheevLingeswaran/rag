@@ -82,7 +82,7 @@ async def message_suggestions(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Message not found")
     if row.suggestions is not None:
         return {"message_id": message_id, "suggestions": row.suggestions.get("items", [])}
-    if not settings.NEXUSRAG_SUGGESTIONS:
+    if not settings.SMARTRAG_SUGGESTIONS:
         return {"message_id": message_id, "suggestions": []}
 
     async with sg.lock_for(f"m:{workspace_id}:{message_id}"):
@@ -137,7 +137,7 @@ async def starter_suggestions(
         from app.services import demo
         return {"suggestions": await demo.starters(db, workspace_id)}
     docs = await _readable_docs(db, principal, workspace_id)
-    if not docs or not settings.NEXUSRAG_SUGGESTIONS:
+    if not docs or not settings.SMARTRAG_SUGGESTIONS:
         return {"suggestions": []}
     key = sg.docs_fingerprint((d, ts.isoformat() if ts else "") for d, _, ts in docs)
 

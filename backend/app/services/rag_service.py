@@ -20,7 +20,7 @@ from app.services.embedder import EmbeddingService, get_embedding_service
 from app.services.vector_store import VectorStore, get_vector_store
 
 if TYPE_CHECKING:
-    from app.services.nexus_rag_service import NexusRAGService
+    from app.services.smart_rag_service import SmartRagService
 
 logger = logging.getLogger(__name__)
 
@@ -259,13 +259,13 @@ def get_rag_service(
     workspace_id: int,
     kg_language: str | None = None,
     kg_entity_types: list[str] | None = None,
-) -> "RAGService | NexusRAGService":
-    """Factory function: routes to NexusRAGService or legacy RAGService based on config."""
+) -> "RAGService | SmartRagService":
+    """Factory function: routes to SmartRagService or legacy RAGService based on config."""
     from app.core.config import settings
 
-    if settings.NEXUSRAG_ENABLED:
-        from app.services.nexus_rag_service import NexusRAGService
-        return NexusRAGService(
+    if settings.SMARTRAG_ENABLED:
+        from app.services.smart_rag_service import SmartRagService
+        return SmartRagService(
             db=db,
             workspace_id=workspace_id,
             kg_language=kg_language,

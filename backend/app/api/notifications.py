@@ -178,11 +178,11 @@ async def my_usage(db: AsyncSession = Depends(get_db), principal: Principal = De
     if principal.is_user:
         user = await db.get(User, principal.user_id)
         limit = user.monthly_budget_usd if user and user.monthly_budget_usd is not None \
-            else settings.NEXUSRAG_DEFAULT_USER_MONTHLY_BUDGET_USD
+            else settings.SMARTRAG_DEFAULT_USER_MONTHLY_BUDGET_USD
     budget = None
     if limit and limit > 0:
         spent = await bud.spend(db, user_id=principal.user_id)
-        budget = bud._limit("user", spent, limit, bud._action(settings.NEXUSRAG_BUDGET_ACTION), datetime.utcnow())
+        budget = bud._limit("user", spent, limit, bud._action(settings.SMARTRAG_BUDGET_ACTION), datetime.utcnow())
     return {**report, "budget": budget, "resets_at": bud.month_end().isoformat() + "Z",
-            "levels": {"notice": settings.NEXUSRAG_BUDGET_NOTICE_RATIO, "warn": settings.NEXUSRAG_BUDGET_WARN_RATIO,
+            "levels": {"notice": settings.SMARTRAG_BUDGET_NOTICE_RATIO, "warn": settings.SMARTRAG_BUDGET_WARN_RATIO,
                        "exceeded": 1.0}}

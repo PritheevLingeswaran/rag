@@ -126,8 +126,8 @@ class KnowledgeGraphService:
             settings.BASE_DIR / "data" / "lightrag" / f"kb_{workspace_id}"
         )
         # Per-workspace overrides (fallback to global settings)
-        self.kg_language = kg_language or settings.NEXUSRAG_KG_LANGUAGE
-        self.kg_entity_types = kg_entity_types or settings.NEXUSRAG_KG_ENTITY_TYPES
+        self.kg_language = kg_language or settings.SMARTRAG_KG_LANGUAGE
+        self.kg_entity_types = kg_entity_types or settings.SMARTRAG_KG_ENTITY_TYPES
 
     async def _graph(self) -> nx.Graph:
         path = Path(self.working_dir) / "graph_chunk_entity_relation.graphml"
@@ -165,14 +165,14 @@ class KnowledgeGraphService:
         import dataclasses
         extra_kwargs = {}
         if "default_embedding_timeout" in {f.name for f in dataclasses.fields(LightRAG)}:
-            extra_kwargs["default_embedding_timeout"] = settings.NEXUSRAG_KG_EMBEDDING_TIMEOUT
+            extra_kwargs["default_embedding_timeout"] = settings.SMARTRAG_KG_EMBEDDING_TIMEOUT
 
         rag = LightRAG(
             **extra_kwargs,
             working_dir=self.working_dir,
             llm_model_func=_kg_llm_complete,
             embedding_func=embedding_func,
-            chunk_token_size=settings.NEXUSRAG_KG_CHUNK_TOKEN_SIZE,
+            chunk_token_size=settings.SMARTRAG_KG_CHUNK_TOKEN_SIZE,
             enable_llm_cache=True,
             kv_storage="JsonKVStorage",
             vector_storage="NanoVectorDBStorage",

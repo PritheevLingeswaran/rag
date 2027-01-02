@@ -22,7 +22,7 @@ import jwt
 from app.core.auth import derive_key
 from app.core.config import settings
 
-STATE_COOKIE = "nexusrag_oidc"
+STATE_COOKIE = "smartrag_oidc"
 STATE_TTL = 600
 ALLOWED_ALGS = ["RS256", "RS384", "RS512", "PS256", "ES256", "ES384"]
 
@@ -37,8 +37,8 @@ class OIDCError(Exception):
 
 
 def enabled() -> bool:
-    return bool(settings.NEXUSRAG_OIDC_ISSUER and settings.NEXUSRAG_OIDC_CLIENT_ID
-                and settings.NEXUSRAG_OIDC_REDIRECT_URI)
+    return bool(settings.SMARTRAG_OIDC_ISSUER and settings.SMARTRAG_OIDC_CLIENT_ID
+                and settings.SMARTRAG_OIDC_REDIRECT_URI)
 
 
 def _client() -> httpx.AsyncClient:
@@ -59,10 +59,10 @@ async def _get_json(url: str, cache: dict, ttl: float = 3600) -> dict:
 
 
 async def discovery() -> dict:
-    issuer = settings.NEXUSRAG_OIDC_ISSUER.rstrip("/")
+    issuer = settings.SMARTRAG_OIDC_ISSUER.rstrip("/")
     doc = await _get_json(f"{issuer}/.well-known/openid-configuration", _discovery_cache)
     if doc.get("issuer", "").rstrip("/") != issuer:
-        raise OIDCError("Discovery document issuer does not match NEXUSRAG_OIDC_ISSUER")
+        raise OIDCError("Discovery document issuer does not match SMARTRAG_OIDC_ISSUER")
     return doc
 
 
@@ -90,8 +90,8 @@ async def authorization_redirect() -> tuple[str, str]:
     state, nonce, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(24), secrets.token_urlsafe(48)
     challenge = _b64url(hashlib.sha256(verifier.encode()).digest())
     params = {
-        "response_type": "code", "client_id": settings.NEXUSRAG_OIDC_CLIENT_ID,
-        "redirect_uri": settings.NEXUSRAG_OIDC_REDIRECT_URI, "scope": "openid email profile",
+        "response_type": "code", "client_id": settings.SMARTRAG_OIDC_CLIENT_ID,
+        "redirect_uri": settings.SMARTRAG_OIDC_REDIRECT_URI, "scope": "openid email profile",
         "state": state, "nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256",
     }
     cookie = _sign_state({"state": state, "nonce": nonce, "verifier": verifier})
@@ -112,10 +112,10 @@ async def complete(code: str, state: str, cookie: str | None) -> Identity:
         raise OIDCError("State mismatch")
     doc = await discovery()
     form = {"grant_type": "authorization_code", "code": code,
-            "redirect_uri": settings.NEXUSRAG_OIDC_REDIRECT_URI,
-            "client_id": settings.NEXUSRAG_OIDC_CLIENT_ID, "code_verifier": saved["verifier"]}
-    if settings.NEXUSRAG_OIDC_CLIENT_SECRET:
-        form["client_secret"] = settings.NEXUSRAG_OIDC_CLIENT_SECRET
+            "redirect_uri": settings.SMARTRAG_OIDC_REDIRECT_URI,
+            "client_id": settings.SMARTRAG_OIDC_CLIENT_ID, "code_verifier": saved["verifier"]}
+    if settings.SMARTRAG_OIDC_CLIENT_SECRET:
+        form["client_secret"] = settings.SMARTRAG_OIDC_CLIENT_SECRET
     async with _client() as c:
         r = await c.post(doc["token_endpoint"], data=form, headers={"Accept": "application/json"})
     if r.status_code != 200:
@@ -131,7 +131,7 @@ async def complete(code: str, state: str, cookie: str | None) -> Identity:
     verified = claims.get("email_verified")
     if verified is False or verified == "false":
         raise OIDCError("E-mail address is not verified with the provider")
-    domains = [d.strip().lower().lstrip("@") for d in settings.NEXUSRAG_OIDC_ALLOWED_DOMAINS.split(",") if d.strip()]
+    domains = [d.strip().lower().lstrip("@") for d in settings.SMARTRAG_OIDC_ALLOWED_DOMAINS.split(",") if d.strip()]
     if domains and email.rsplit("@", 1)[1] not in domains:
         raise OIDCError("This e-mail domain may not sign in")
     return Identity(subject=f"{claims['iss']}|{claims['sub']}", email=email,
@@ -157,7 +157,7 @@ async def verify_id_token(token: str, doc: dict, *, nonce: str) -> dict:
     try:
         key = jwt.PyJWK(keys[0]).key
         claims = jwt.decode(token, key, algorithms=[header["alg"]],
-                            audience=settings.NEXUSRAG_OIDC_CLIENT_ID,
+                            audience=settings.SMARTRAG_OIDC_CLIENT_ID,
                             issuer=doc["issuer"], leeway=60,
                             options={"require": ["exp", "iat", "iss", "aud", "sub"]})
     except jwt.PyJWTError as e:

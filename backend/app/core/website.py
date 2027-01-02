@@ -1,4 +1,4 @@
-"""Serve the built website from the API (``NEXUSRAG_WEB_DIR``), for installs
+"""Serve the built website from the API (``SMARTRAG_WEB_DIR``), for installs
 without nginx. Same rules as nginx.conf."""
 from __future__ import annotations
 

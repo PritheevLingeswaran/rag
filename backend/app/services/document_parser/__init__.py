@@ -23,10 +23,10 @@ def get_document_parser(
     workspace_id: int,
     output_dir: Optional[Path] = None,
 ) -> BaseDocumentParser:
-    """Create a document parser based on ``NEXUSRAG_DOCUMENT_PARSER`` config."""
+    """Create a document parser based on ``SMARTRAG_DOCUMENT_PARSER`` config."""
     from app.core.config import settings
 
-    provider = settings.NEXUSRAG_DOCUMENT_PARSER.lower()
+    provider = settings.SMARTRAG_DOCUMENT_PARSER.lower()
 
     if provider == "marker":
         from app.services.document_parser.marker_parser import MarkerDocumentParser

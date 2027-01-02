@@ -3,7 +3,7 @@ Outside MCP servers of a workspace (F4, app.services.mcp).
 
 * ``GET    /workspaces/{ws}/mcp/servers``: servers and their tools (any
   member; the auth value is never returned, only whether one is set).
-* ``POST   /workspaces/{ws}/mcp/servers``: add one (owner). NexusRAG
+* ``POST   /workspaces/{ws}/mcp/servers``: add one (owner). smart-rag
   connects and reads the tool list first; nothing is saved if that fails.
   Every tool starts off.
 * ``PATCH  /workspaces/{ws}/mcp/servers/{id}``: name, address, auth,
@@ -173,7 +173,7 @@ async def list_servers(workspace_id: int, db: AsyncSession = Depends(get_db),
     servers = list((await db.execute(
         select(McpServer).where(McpServer.workspace_id == workspace_id).order_by(McpServer.name))).scalars())
     return {
-        "enabled": settings.NEXUSRAG_MCP,
+        "enabled": settings.SMARTRAG_MCP,
         "can_manage": owner,
         "role": role,
         "servers": [server_dict(s, await _tools(db, s.id), owner=owner) for s in servers],
@@ -192,7 +192,7 @@ async def create_server(db: AsyncSession, principal: Principal, workspace_id: in
                         catalog_item_id: int | None = None) -> dict:
     """Add a server (owner); also used to install a connector from the catalog."""
     from app.core.config import settings
-    if not settings.NEXUSRAG_MCP:
+    if not settings.SMARTRAG_MCP:
         _off()
     await require_workspace(db, principal, workspace_id, "owner")
     name = _check_name(name)

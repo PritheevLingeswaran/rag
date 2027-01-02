@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 class BaseDocumentParser(ABC):
     """Abstract base for all document parsers (Docling, Marker, …)."""
 
-    # Subclasses set this so nexus_rag_service can store the parser name.
+    # Subclasses set this so smart_rag_service can store the parser name.
     parser_name: str = "unknown"
 
     def __init__(self, workspace_id: int, output_dir: Optional[Path] = None):
@@ -187,8 +187,8 @@ class BaseDocumentParser(ABC):
                 continue
             try:
                 table_md = tbl.content_markdown
-                if len(table_md) > settings.NEXUSRAG_MAX_TABLE_MARKDOWN_CHARS:
-                    table_md = table_md[:settings.NEXUSRAG_MAX_TABLE_MARKDOWN_CHARS] + "\n... (truncated)"
+                if len(table_md) > settings.SMARTRAG_MAX_TABLE_MARKDOWN_CHARS:
+                    table_md = table_md[:settings.SMARTRAG_MAX_TABLE_MARKDOWN_CHARS] + "\n... (truncated)"
 
                 message = LLMMessage(
                     role="user",

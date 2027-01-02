@@ -20,7 +20,7 @@ keeps a candidate only if
    keyword) run on the question returns the basis passage, or a passage that
    holds all of those terms, in its top results, and the cross-encoder the
    agent reranks with scores that evidence at or above the agent's own
-   relevance threshold (``NEXUSRAG_MIN_RELEVANCE_SCORE``). The agent will
+   relevance threshold (``SMARTRAG_MIN_RELEVANCE_SCORE``). The agent will
    find the evidence when the user clicks;
 4. it is new: not a near-repeat of a question already asked or of another
    suggestion;
@@ -628,11 +628,11 @@ def make_retriever(db, workspace_id: int, document_ids: list[int]) -> Retriever 
     caller's access rules and skip the knowledge-graph lookup."""
     if not document_ids:
         return None
-    from app.services.nexus_rag_service import NexusRAGService
+    from app.services.smart_rag_service import SmartRagService
     from app.services.rag_service import get_rag_service
 
     svc = get_rag_service(db, workspace_id)
-    if not isinstance(svc, NexusRAGService):
+    if not isinstance(svc, SmartRagService):
         return None
 
     async def retrieve(q: str) -> list[Hit]:
@@ -647,15 +647,15 @@ def make_scorer() -> tuple[Scorer | None, float]:
     from app.core.config import settings
     from app.services.reranker import get_reranker_service
 
-    if not settings.NEXUSRAG_RERANKER_MODEL:
-        return None, settings.NEXUSRAG_MIN_RELEVANCE_SCORE
+    if not settings.SMARTRAG_RERANKER_MODEL:
+        return None, settings.SMARTRAG_MIN_RELEVANCE_SCORE
     reranker = get_reranker_service()
 
     async def score(q: str, texts: list[str]) -> list[float]:
         results = await asyncio.to_thread(reranker.rerank, q, texts)
         return [r.score for r in results]
 
-    return score, settings.NEXUSRAG_MIN_RELEVANCE_SCORE
+    return score, settings.SMARTRAG_MIN_RELEVANCE_SCORE
 
 
 _locks: dict[str, asyncio.Lock] = {}

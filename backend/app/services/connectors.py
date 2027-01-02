@@ -3,7 +3,7 @@ Connectors (L4): keep a workspace in sync with outside sources
 =============================================================
 
 - **folder**: a directory on the server. Only directories under
-  ``NEXUSRAG_CONNECTOR_ROOTS`` can be connected (empty = folder connectors
+  ``SMARTRAG_CONNECTOR_ROOTS`` can be connected (empty = folder connectors
   disabled), so an API user cannot index ``/etc`` or another tenant's data.
   Hidden files, credential files (``.env``, keys, ...), symlinks and
   unsupported or oversized files are skipped. With ``expose_files`` the
@@ -11,7 +11,7 @@ Connectors (L4): keep a workspace in sync with outside sources
 - **web**: pages from a list of URLs and/or a sitemap, optionally following
   same-site links up to ``max_pages``. SSRF guards: http(s) only, every host
   (and every redirect hop) must resolve to public addresses unless
-  ``NEXUSRAG_CONNECTOR_ALLOW_PRIVATE_URLS``; robots.txt is honoured; sizes
+  ``SMARTRAG_CONNECTOR_ALLOW_PRIVATE_URLS``; robots.txt is honoured; sizes
   and timeouts are capped.
 
 Sync is incremental: each file/page is hashed; new items become documents,
@@ -46,7 +46,7 @@ from app.services.file_search import is_sensitive_name
 
 logger = logging.getLogger(__name__)
 
-USER_AGENT = "NexusRAG-connector/1.0 (+https://github.com/LeDat98/NexusRAG)"
+USER_AGENT = "smart-rag-connector/1.0 (+https://github.com/PritheevLingeswaran/rag)"
 MAX_ITEM_BYTES = 50 * 1024 * 1024
 MAX_PAGE_BYTES = 5 * 1024 * 1024
 MAX_FOLDER_FILES = 5000
@@ -69,13 +69,13 @@ def _allowed_extensions() -> set[str]:
 # ---------------------------------------------------------------------------
 
 def allowed_roots() -> list[Path]:
-    return [Path(p).expanduser().resolve() for p in (settings.NEXUSRAG_CONNECTOR_ROOTS or "").split(",") if p.strip()]
+    return [Path(p).expanduser().resolve() for p in (settings.SMARTRAG_CONNECTOR_ROOTS or "").split(",") if p.strip()]
 
 
 def validate_folder(path: str) -> Path:
     roots = allowed_roots()
     if not roots:
-        raise ConnectorError("folder connectors are disabled (set NEXUSRAG_CONNECTOR_ROOTS)")
+        raise ConnectorError("folder connectors are disabled (set SMARTRAG_CONNECTOR_ROOTS)")
     real = Path(path).expanduser().resolve()
     if not any(real == r or r in real.parents for r in roots):
         raise ConnectorError(f"{path} is outside the allowed connector roots")
@@ -97,7 +97,7 @@ def check_url(url: str) -> str:
         raise ConnectorError(f"only http(s) URLs are allowed: {url}")
     if p.username or p.password:
         raise ConnectorError("URLs with credentials are not allowed")
-    if settings.NEXUSRAG_CONNECTOR_ALLOW_PRIVATE_URLS:
+    if settings.SMARTRAG_CONNECTOR_ALLOW_PRIVATE_URLS:
         return url
     try:
         infos = socket.getaddrinfo(p.hostname, p.port or (443 if p.scheme == "https" else 80),
@@ -125,7 +125,7 @@ def validate_config(kind: str, config: dict) -> dict:
         return {
             "urls": urls, "sitemap": sitemap,
             "follow_links": bool(config.get("follow_links", False)),
-            "max_pages": max(1, min(int(config.get("max_pages") or 50), settings.NEXUSRAG_CONNECTOR_MAX_PAGES)),
+            "max_pages": max(1, min(int(config.get("max_pages") or 50), settings.SMARTRAG_CONNECTOR_MAX_PAGES)),
             "include": [str(p) for p in (config.get("include") or [])][:20],  # URL path prefixes
         }
     raise ConnectorError(f"unknown connector kind {kind!r}")

@@ -4,13 +4,13 @@ HTTP security: API-key authentication, rate limiting and security headers.
 Implemented as one pure ASGI middleware so streamed (SSE) responses pass
 through untouched.
 
-- **Auth** (``NEXUSRAG_API_KEYS``): when keys are configured, every
+- **Auth** (``SMARTRAG_API_KEYS``): when keys are configured, every
   ``/api/`` request must carry one (``Authorization: Bearer <key>`` or
   ``X-API-Key``). Keys are compared in constant time. CORS preflight
   (``OPTIONS``) and health probes are exempt. With no keys configured the
   API is open, which is meant for local, single-user deployments only; a
   warning is logged at start-up.
-- **Rate limit** (``NEXUSRAG_RATE_LIMIT_PER_MINUTE``): a sliding one-minute
+- **Rate limit** (``SMARTRAG_RATE_LIMIT_PER_MINUTE``): a sliding one-minute
   window per client (API key, else IP) on the endpoints that spend LLM
   tokens (chat, query) and on uploads. Answers 429 with ``Retry-After``.
 - **Headers**: ``nosniff``, frame denial, no referrer, a restrictive
@@ -142,8 +142,8 @@ def install(app) -> None:
     from app.core.config import settings
     from app.core.auth import auth_required, check_configuration
 
-    keys = parse_keys(settings.NEXUSRAG_API_KEYS)
-    rate = max(0, settings.NEXUSRAG_RATE_LIMIT_PER_MINUTE)
+    keys = parse_keys(settings.SMARTRAG_API_KEYS)
+    rate = max(0, settings.SMARTRAG_RATE_LIMIT_PER_MINUTE)
     if auth_required():
         problems = check_configuration()
         if problems:
@@ -152,8 +152,8 @@ def install(app) -> None:
         app.add_middleware(SecurityMiddleware, api_keys=[], rate_limit=rate, per_credential_limits=True)
         return
     if not keys:
-        logger.warning("NEXUSRAG_API_KEYS is empty: the API accepts unauthenticated requests "
+        logger.warning("SMARTRAG_API_KEYS is empty: the API accepts unauthenticated requests "
                        "(fine for local use; set keys before exposing it to a network)")
     elif any(len(k) < 16 for k in keys):
-        logger.warning("Some NEXUSRAG_API_KEYS are shorter than 16 characters; use long random keys")
+        logger.warning("Some SMARTRAG_API_KEYS are shorter than 16 characters; use long random keys")
     app.add_middleware(SecurityMiddleware, api_keys=keys, rate_limit=rate)

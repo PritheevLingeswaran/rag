@@ -7,7 +7,7 @@ user looking at "Thinking". Warming runs in a background thread right after
 start-up, so the API answers at once; a question that arrives while it runs
 queues behind it on ``MODEL_LOCK`` instead of loading a second copy.
 
-``NEXUSRAG_WARM_MODELS=false`` turns it off (tests, or a worker that never
+``SMARTRAG_WARM_MODELS=false`` turns it off (tests, or a worker that never
 answers chat). Failure is logged and leaves the lazy path in place.
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ def _warm() -> None:
     from app.services.reranker import get_reranker_service
 
     get_embedding_service().embed_query("warm up")
-    if settings.NEXUSRAG_RERANKER_MODEL:
+    if settings.SMARTRAG_RERANKER_MODEL:
         get_reranker_service().rerank("warm up", ["warm up"])
 
 
@@ -53,7 +53,7 @@ async def _run() -> None:
 def start() -> asyncio.Task | None:
     """Start warming in the background (once)."""
     global _task
-    if not settings.NEXUSRAG_WARM_MODELS:
+    if not settings.SMARTRAG_WARM_MODELS:
         _state.update(status="off", seconds=None, error=None)
         return None
     if _task is None or _task.done():

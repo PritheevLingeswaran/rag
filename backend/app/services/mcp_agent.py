@@ -16,7 +16,7 @@ Per call, in order:
 4. Asking: a pending ``McpCall`` row and a ``tool_approval`` event; the
    stream then waits for the row to be decided (``POST .../decision``) by
    polling the database, so it works with several server processes. No
-   answer within ``NEXUSRAG_MCP_APPROVAL_WAIT`` is a no. A client that
+   answer within ``SMARTRAG_MCP_APPROVAL_WAIT`` is a no. A client that
    cannot show the request (``can_approve`` false) gets a refusal at once.
 5. The call itself; the result is capped, scanned and fenced like any other
    tool output and becomes a citable source of type ``tool``.
@@ -67,7 +67,7 @@ class McpToolRef:
 
 async def usable_tools(db, principal, workspace_id: int) -> list[McpToolRef]:
     """The outside tools this user may use in this workspace now."""
-    if not settings.NEXUSRAG_MCP:
+    if not settings.SMARTRAG_MCP:
         return []
     from app.core.authz import ROLE_RANK, workspace_role
     from app.models.mcp import McpServer, McpTool
@@ -311,7 +311,7 @@ class McpRunner:
     async def _wait(self, call_id: int) -> str:
         """The user's decision: approved, denied or expired."""
         from app.models.mcp import McpCall
-        deadline = time.monotonic() + settings.NEXUSRAG_MCP_APPROVAL_WAIT
+        deadline = time.monotonic() + settings.SMARTRAG_MCP_APPROVAL_WAIT
         while True:
             async with self._sf() as s:
                 status = (await s.execute(select(McpCall.status).where(McpCall.id == call_id))).scalar_one()
@@ -390,7 +390,7 @@ class McpRunner:
             yield {"event": "tool_approval", "data": {
                 "id": call_id, "server": ref.server_name, "tool": ref.tool_name, "title": ref.title,
                 "args": args, "reason": reason, "why": ASK_REASONS[reason],
-                "wait_seconds": int(settings.NEXUSRAG_MCP_APPROVAL_WAIT)}}
+                "wait_seconds": int(settings.SMARTRAG_MCP_APPROVAL_WAIT)}}
             yield {"event": "status", "data": {"step": "tool", "detail": f"Waiting for your approval: {label}"}}
             decision = await self._wait(call_id)
             approval = {"approved": "approved", "denied": "declined"}.get(decision, "expired")
@@ -423,9 +423,9 @@ class McpRunner:
             return
         ms = int((time.monotonic() - started) * 1000)
         await self._update(call_id, status="ran", ok=not is_error, ms=ms, result_chars=len(text))
-        red = safety.redact_secrets(text, pii=settings.NEXUSRAG_SAFETY_REDACT_PII).text
+        red = safety.redact_secrets(text, pii=settings.SMARTRAG_SAFETY_REDACT_PII).text
         fenced, flags, _kinds = safety.guard_tool_output(red, source=f"tool:{ref.server_name}.{ref.tool_name}",
-                                                         pii=settings.NEXUSRAG_SAFETY_REDACT_PII)
+                                                         pii=settings.SMARTRAG_SAFETY_REDACT_PII)
         if is_error:
             yield done(f"{label} returned an error:\n{fenced}", error=True)
             return

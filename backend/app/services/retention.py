@@ -5,12 +5,12 @@ Deletes data that has outlived its retention period:
 
 - chat messages older than the workspace's ``retention_days`` (workspaces
   without a value keep their history);
-- audit log rows older than ``NEXUSRAG_AUDIT_RETENTION_DAYS`` (0 keeps them);
+- audit log rows older than ``SMARTRAG_AUDIT_RETENTION_DAYS`` (0 keeps them);
 - usage records older than the audit retention period (same rule).
 
 :func:`purge_once` runs one pass and returns what it deleted; the background
 loop started from the app lifespan calls it every
-``NEXUSRAG_RETENTION_INTERVAL_MINUTES``.
+``SMARTRAG_RETENTION_INTERVAL_MINUTES``.
 """
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ async def purge_once(db, now: datetime | None = None) -> dict:
             Chat.workspace_id == ws_id,
             ~select(ChatMessage.id).where(ChatMessage.chat_id == Chat.id).exists()))
 
-    audit_days = settings.NEXUSRAG_AUDIT_RETENTION_DAYS
+    audit_days = settings.SMARTRAG_AUDIT_RETENTION_DAYS
     if audit_days and audit_days > 0:
         cut = _cutoff(audit_days, now)
         res = await db.execute(delete(AuditLog).where(AuditLog.ts < cut))
@@ -64,7 +64,7 @@ async def purge_once(db, now: datetime | None = None) -> dict:
 
     from app.services import notifications
     stats["notifications"] = await notifications.purge(db, now)
-    if settings.NEXUSRAG_DEMO:
+    if settings.SMARTRAG_DEMO:
         from app.services.demo import purge_guests
         stats["demo_guests"] = await purge_guests(db, now)
 
@@ -91,7 +91,7 @@ async def _loop(interval_s: float) -> None:
 def start() -> None:
     global _task
     if _task is None or _task.done():
-        _task = asyncio.create_task(_loop(max(60.0, settings.NEXUSRAG_RETENTION_INTERVAL_MINUTES * 60.0)))
+        _task = asyncio.create_task(_loop(max(60.0, settings.SMARTRAG_RETENTION_INTERVAL_MINUTES * 60.0)))
 
 
 async def stop() -> None:

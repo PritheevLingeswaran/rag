@@ -15,7 +15,7 @@ Admin routes:
   tools with the F4 description scan, without saving anything. A test key
   may be given; it is used for this call only.
 * ``POST /catalog/connectors``: add a connector (or a new version of one).
-  NexusRAG probes it again in the same call: what is saved is what was
+  smart-rag probes it again in the same call: what is saved is what was
   seen.
 * ``POST /catalog/connectors/{id}/takedown|restore``.
 

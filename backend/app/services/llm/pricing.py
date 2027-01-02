@@ -3,13 +3,13 @@
 Every LLM request is one of three kinds:
 
 - ``paid``: the model has a price (built in below, or declared in
-  ``NEXUSRAG_MODEL_PRICES``); its cost is computed from its tokens.
+  ``SMARTRAG_MODEL_PRICES``); its cost is computed from its tokens.
 - ``local``: it runs on the operator's own hardware (Ollama, or a model
   declared ``"local"``); it costs nothing.
 - ``unpriced``: a paid provider with no known price. Its cost is unknown and
   is reported as ``None``, never as 0.
 
-``NEXUSRAG_MODEL_PRICES`` is a JSON object keyed by model name. A value is
+``SMARTRAG_MODEL_PRICES`` is a JSON object keyed by model name. A value is
 either ``"local"`` or USD per million tokens::
 
     {"gemini-3.8-flash": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
@@ -131,16 +131,16 @@ def _overrides(raw: str) -> dict[str, Price | str]:
     try:
         data = json.loads(raw)
     except ValueError:
-        logger.warning("NEXUSRAG_MODEL_PRICES is not valid JSON; ignored")
+        logger.warning("SMARTRAG_MODEL_PRICES is not valid JSON; ignored")
         return {}
     if not isinstance(data, dict):
-        logger.warning("NEXUSRAG_MODEL_PRICES must be a JSON object; ignored")
+        logger.warning("SMARTRAG_MODEL_PRICES must be a JSON object; ignored")
         return {}
     out: dict[str, Price | str] = {}
     for name, value in data.items():
         parsed = _parse_price(str(name), value)
         if parsed is None:
-            logger.warning("NEXUSRAG_MODEL_PRICES: entry %r ignored (needs input and output prices, or \"local\")",
+            logger.warning("SMARTRAG_MODEL_PRICES: entry %r ignored (needs input and output prices, or \"local\")",
                            name)
             continue
         out[str(name)] = parsed
@@ -150,7 +150,7 @@ def _overrides(raw: str) -> dict[str, Price | str]:
 def overrides() -> dict[str, Price | str]:
     from app.core.config import settings
 
-    return _overrides(settings.NEXUSRAG_MODEL_PRICES or "")
+    return _overrides(settings.SMARTRAG_MODEL_PRICES or "")
 
 
 def classify(provider: str | None, model: str | None) -> tuple[str, Price | None]:

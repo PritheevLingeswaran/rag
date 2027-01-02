@@ -2,7 +2,7 @@
 In-app notifications (08 §11) and per-user preferences.
 
 ``Notification.user_id`` None is the local single-user principal
-(``NEXUSRAG_AUTH_MODE=none``). A notification tied to a workspace is shown
+(``SMARTRAG_AUTH_MODE=none``). A notification tied to a workspace is shown
 only while the recipient can still open that workspace, and goes with it.
 
 ``group_key`` serves two purposes (app.services.notifications.notify):

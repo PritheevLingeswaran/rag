@@ -1,8 +1,8 @@
 """
-NexusRAG Data Models
+smart-rag Data Models
 ===================
 
-Dataclasses for the NexusRAG pipeline: document parsing, enriched chunks,
+Dataclasses for the smart-rag pipeline: document parsing, enriched chunks,
 citations, and retrieval results.
 """
 from __future__ import annotations

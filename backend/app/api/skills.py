@@ -179,7 +179,7 @@ async def import_skill(workspace_id: int, file: UploadFile = File(...), db: Asyn
         result.warnings.append(sk.Issue("files", "dropped", f"Not imported: {d}"))
     if p.allowed_tools:
         result.warnings.append(sk.Issue("allowed-tools", "ignored",
-                                        "allowed-tools is not used: NexusRAG gives skills no tools of their own."))
+                                        "allowed-tools is not used: smart-rag gives skills no tools of their own."))
     return {"draft": {"name": p.name, "description": p.description, "body": p.body, "license": p.license,
                       "compatibility": p.compatibility, "metadata": p.metadata, "files": u.files,
                       "source": "import"},
@@ -213,7 +213,7 @@ async def skill_suggestion(workspace_id: int, message_id: str, db: AsyncSession 
         _own_messages(ChatMessage, principal)))).scalar_one_or_none()
     if answer is None or answer.role != "assistant":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Message not found")
-    if not (settings.NEXUSRAG_SKILLS and settings.NEXUSRAG_SKILL_SUGGESTIONS):
+    if not (settings.SMARTRAG_SKILLS and settings.SMARTRAG_SKILL_SUGGESTIONS):
         return {"message_id": message_id, "suggestion": None}
     asked = (await db.execute(select(ChatMessage).where(
         ChatMessage.chat_id == answer.chat_id, ChatMessage.role == "user", _own_messages(ChatMessage, principal),

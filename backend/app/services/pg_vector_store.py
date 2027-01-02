@@ -1,4 +1,4 @@
-"""Vectors in Postgres, for small installs without ChromaDB (``NEXUSRAG_VECTOR_STORE=postgres``).
+"""Vectors in Postgres, for small installs without ChromaDB (``SMARTRAG_VECTOR_STORE=postgres``).
 
 Only the vector is stored here. Text and metadata are read from
 ``document_chunks``, which holds every chunk anyway. A search reads all vectors

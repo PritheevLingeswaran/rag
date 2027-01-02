@@ -440,7 +440,7 @@ def convert_media(path: Path, name: str) -> Converted:
         ) from None
     from app.core.config import settings
 
-    model = WhisperModel(settings.NEXUSRAG_WHISPER_MODEL, device="auto", compute_type="int8")
+    model = WhisperModel(settings.SMARTRAG_WHISPER_MODEL, device="auto", compute_type="int8")
     audio = decode_audio_ffmpeg(path)
     segs, info = model.transcribe(audio if audio is not None else str(path), vad_filter=True)
     segments = [(s.start, s.end, s.text) for s in segs]

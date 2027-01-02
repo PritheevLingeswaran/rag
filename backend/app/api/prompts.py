@@ -117,7 +117,7 @@ async def list_prompts(
     saved = (await db.execute(select(SavedPrompt).where(*_visible(workspace_id, principal)).order_by(
         func.coalesce(SavedPrompt.last_used_at, SavedPrompt.created_at).desc(), SavedPrompt.id.desc()))).scalars().all()
     out = {"saved": [_prompt_dict(p) for p in saved], "frequent": [], "pending": 0}
-    if frequent and settings.NEXUSRAG_FREQUENT_QUESTIONS:
+    if frequent and settings.SMARTRAG_FREQUENT_QUESTIONS:
         res = await _group_new_questions(db, principal, kb, workspace_id)
         keys = {p.norm_key for p in saved}
         out["frequent"] = [{"id": f.cluster_id, "text": f.text, "count": f.count, "variants": f.variants,

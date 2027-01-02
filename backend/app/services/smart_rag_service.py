@@ -2,7 +2,7 @@
 Deep RAG Service
 =================
 
-Orchestrator for the NexusRAG pipeline:
+Orchestrator for the smart-rag pipeline:
   Document → Docling Parse → ChromaDB Index + LightRAG KG → Hybrid Retrieval
 
 Backward-compatible: exposes the same `process_document()`, `query()`,
@@ -32,9 +32,9 @@ from app.services.chunk_dedup import deduplicate_chunks
 logger = logging.getLogger(__name__)
 
 
-class NexusRAGService:
+class SmartRagService:
     """
-    Full NexusRAG pipeline orchestrator.
+    Full smart-rag pipeline orchestrator.
 
     Phases:
       1. PARSING  — Docling parse → markdown + chunks + images
@@ -63,7 +63,7 @@ class NexusRAGService:
 
         # KG service (optional, gated by config)
         self.kg_service: Optional[KnowledgeGraphService] = None
-        if settings.NEXUSRAG_ENABLE_KG:
+        if settings.SMARTRAG_ENABLE_KG:
             self.kg_service = KnowledgeGraphService(
                 workspace_id=workspace_id,
                 kg_language=kg_language,
@@ -116,7 +116,7 @@ class NexusRAGService:
 
     async def process_document(self, document_id: int, file_path: str) -> int:
         """
-        Process a document through the full NexusRAG pipeline.
+        Process a document through the full smart-rag pipeline.
 
         Returns:
             Number of chunks created
@@ -212,7 +212,7 @@ class NexusRAGService:
 
             # Phase 1.6: CONTEXTUAL ENRICHMENT (optional, one LLM call per chunk)
             chunk_contexts: list[str] = [""] * len(parsed.chunks)
-            if settings.NEXUSRAG_CONTEXTUAL_CHUNKS and parsed.chunks and parsed.markdown:
+            if settings.SMARTRAG_CONTEXTUAL_CHUNKS and parsed.chunks and parsed.markdown:
                 from app.services.contextual_chunks import contextualize_chunks
                 try:
                     chunk_contexts = await contextualize_chunks(
@@ -317,14 +317,14 @@ class NexusRAGService:
             await self.db.commit()
 
             logger.info(
-                f"NexusRAG processed document {document_id}: "
+                f"smart-rag processed document {document_id}: "
                 f"{chunk_count} chunks, {len(parsed.images)} images, "
                 f"{parsed.tables_count} tables in {elapsed_ms}ms"
             )
             return chunk_count
 
         except Exception as e:
-            logger.error(f"NexusRAG failed for document {document_id}: {e}")
+            logger.error(f"smart-rag failed for document {document_id}: {e}")
             document.status = DocumentStatus.FAILED
             document.error_message = str(e)[:500]
             await self.db.commit()
@@ -439,7 +439,7 @@ class NexusRAGService:
             if img_path.exists():
                 img_path.unlink()
 
-        logger.info(f"Deleted document {document_id} from NexusRAG stores")
+        logger.info(f"Deleted document {document_id} from smart-rag stores")
 
     def check_index(self) -> None:
         """Raise ``EmbeddingModelChanged`` if new vectors would not fit the stored ones."""

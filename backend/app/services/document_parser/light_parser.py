@@ -1,4 +1,4 @@
-"""Document parser without AI models (``NEXUSRAG_DOCUMENT_PARSER=light``).
+"""Document parser without AI models (``SMARTRAG_DOCUMENT_PARSER=light``).
 
 Reads the text layer of PDFs page by page; scanned pages have none. Tables,
 web pages, e-books, e-mails and pictures go through the format converters.

@@ -5,7 +5,7 @@ The registry is a list of metadata that nobody reviews for safety
 (https://modelcontextprotocol.io/registry/moderation-policy), so:
 
 * only admins search it, and every entry is labelled unreviewed;
-* only servers NexusRAG can connect to are shown: a remote of type
+* only servers smart-rag can connect to are shown: a remote of type
   ``streamable-http`` over ``https`` with a fixed address (no ``{variables}``),
   status ``active``, one entry per server (the latest version);
 * its text is cut to size and used for display only, never in a prompt;
@@ -80,7 +80,7 @@ class Entry:
                 "url": self.url, "headers": self.headers, "other_urls": self.other_urls,
                 "repository": self.repository, "website": self.website, "published_at": self.published_at,
                 "reviewed": False,
-                # NexusRAG sends one auth header per server
+                # smart-rag sends one auth header per server
                 "installable": sum(1 for h in self.headers if h["required"]) <= 1}
 
 
@@ -122,7 +122,7 @@ def _rank(raw: dict) -> tuple:
 
 
 def filter_entries(records: list) -> list[Entry]:
-    """The records NexusRAG shows. Per server name, take the version the
+    """The records smart-rag shows. Per server name, take the version the
     registry marks latest (else the highest version); show it only if that
     version is active and has a usable remote. An older version is never
     shown in place of a newer one that is deprecated or unusable."""
@@ -151,18 +151,18 @@ def clear_cache() -> None:
 
 
 def base_url() -> str | None:
-    url = (settings.NEXUSRAG_MCP_REGISTRY_URL or "").strip().rstrip("/")
+    url = (settings.SMARTRAG_MCP_REGISTRY_URL or "").strip().rstrip("/")
     return url or None
 
 
 async def _get_page(url: str) -> dict:
     import httpx
 
-    timeout = settings.NEXUSRAG_MCP_REGISTRY_TIMEOUT
+    timeout = settings.SMARTRAG_MCP_REGISTRY_TIMEOUT
 
     async def fetch() -> dict:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False,
-                                     headers={"Accept": "application/json", "User-Agent": "NexusRAG"}) as client:
+                                     headers={"Accept": "application/json", "User-Agent": "smart-rag"}) as client:
             async with client.stream("GET", url) as r:
                 if r.status_code != 200:
                     raise RegistryError(f"The registry answered {r.status_code}")

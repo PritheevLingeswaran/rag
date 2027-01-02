@@ -302,9 +302,9 @@ async def budget_spent(db: AsyncSession, user_id: int | None, workspace_id: int 
         if user_id is not None:
             user = await db.get(User, user_id)
             limit = user.monthly_budget_usd if user and user.monthly_budget_usd is not None \
-                else settings.NEXUSRAG_DEFAULT_USER_MONTHLY_BUDGET_USD
+                else settings.SMARTRAG_DEFAULT_USER_MONTHLY_BUDGET_USD
             if limit and limit > 0:
-                scopes.append(("user", user_id, limit, B._action(settings.NEXUSRAG_BUDGET_ACTION),
+                scopes.append(("user", user_id, limit, B._action(settings.SMARTRAG_BUDGET_ACTION),
                                await B.spend(db, user_id=user_id)))
         kb = await db.get(KnowledgeBase, workspace_id) if workspace_id is not None else None
         if kb is not None and kb.monthly_budget_usd:

@@ -68,20 +68,20 @@ def tool_tokens(tool) -> int:
 
 @lru_cache(maxsize=8)
 def _declared(raw: str) -> dict[str, int]:
-    """NEXUSRAG_MODEL_CONTEXT: {"model": tokens}. Bad entries are skipped."""
+    """SMARTRAG_MODEL_CONTEXT: {"model": tokens}. Bad entries are skipped."""
     if not raw.strip():
         return {}
     try:
         data = json.loads(raw)
     except ValueError:
-        logger.warning("NEXUSRAG_MODEL_CONTEXT is not JSON; ignored")
+        logger.warning("SMARTRAG_MODEL_CONTEXT is not JSON; ignored")
         return {}
     out = {}
     for model, value in (data.items() if isinstance(data, dict) else []):
         if isinstance(value, int) and not isinstance(value, bool) and value > 0:
             out[str(model)] = value
         else:
-            logger.warning("NEXUSRAG_MODEL_CONTEXT[%r] must be a positive integer; ignored", model)
+            logger.warning("SMARTRAG_MODEL_CONTEXT[%r] must be a positive integer; ignored", model)
     return out
 
 
@@ -90,7 +90,7 @@ def declared_window(model: str | None) -> int | None:
 
     if not model:
         return None
-    table = _declared(settings.NEXUSRAG_MODEL_CONTEXT)
+    table = _declared(settings.SMARTRAG_MODEL_CONTEXT)
     if model in table:
         return table[model]
     import re

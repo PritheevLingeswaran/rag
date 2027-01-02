@@ -4,7 +4,7 @@ Embedding Service
 Generates vector embeddings using sentence-transformers.
 
 Default model: BAAI/bge-m3 (1024-dim, multilingual, 100+ languages).
-Configurable via NEXUSRAG_EMBEDDING_MODEL in settings.
+Configurable via SMARTRAG_EMBEDDING_MODEL in settings.
 """
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ class EmbeddingService:
     }
 
     def __init__(self, model_name: Optional[str] = None):
-        self.model_name = model_name or settings.NEXUSRAG_EMBEDDING_MODEL
+        self.model_name = model_name or settings.SMARTRAG_EMBEDDING_MODEL
         self._model = None
 
     @property
@@ -165,7 +165,7 @@ def get_embedding_service() -> EmbeddingService:
     """Get or create the default embedding service."""
     global _default_service
     if _default_service is None:
-        google = settings.NEXUSRAG_EMBEDDING_MODEL.startswith("gemini-")
+        google = settings.SMARTRAG_EMBEDDING_MODEL.startswith("gemini-")
         _default_service = GeminiEmbeddingService() if google else EmbeddingService()
     return _default_service
 

@@ -11,7 +11,7 @@ a ``description``, plus optional reference files).
   workspace sees when a newer version exists and whether it changed its copy.
 
 ``files`` holds the text files that came with the skill
-(``{"references/x.md": "..."}``); NexusRAG never runs code, so ``scripts/``
+(``{"references/x.md": "..."}``); smart-rag never runs code, so ``scripts/``
 are not kept.
 """
 from __future__ import annotations

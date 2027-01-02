@@ -142,9 +142,9 @@ def orchestrator_model_for(kb) -> str:
     if kb is not None and (kb.chat_provider or "").lower() == "anthropic" \
             and is_orchestrator_model(kb.chat_model):
         return kb.chat_model
-    model = settings.NEXUSRAG_RESEARCH_ORCHESTRATOR_MODEL
+    model = settings.SMARTRAG_RESEARCH_ORCHESTRATOR_MODEL
     if not is_orchestrator_model(model):
-        logger.warning("NEXUSRAG_RESEARCH_ORCHESTRATOR_MODEL=%r is below Sonnet 5.5; using claude-sonnet-5-5", model)
+        logger.warning("SMARTRAG_RESEARCH_ORCHESTRATOR_MODEL=%r is below Sonnet 5.5; using claude-sonnet-5-5", model)
         model = "claude-sonnet-5-5"
     return model
 
@@ -179,16 +179,16 @@ async def research_capabilities(db: AsyncSession, kb, visible: list[int] | None)
     from app.core.config import settings
 
     orchestrator = orchestrator_model_for(kb)
-    worker = settings.NEXUSRAG_RESEARCH_WORKER_MODEL
+    worker = settings.SMARTRAG_RESEARCH_WORKER_MODEL
     reason = None
-    if not settings.NEXUSRAG_RESEARCH_ENABLED:
+    if not settings.SMARTRAG_RESEARCH_ENABLED:
         reason = "Deep Research is turned off on this server"
     elif not _anthropic_key(kb):
         reason = "Deep Research needs an Anthropic API key (server or workspace)"
-    web = bool(settings.NEXUSRAG_WEB_SEARCH_ENABLED and kb.allow_web_search)
+    web = bool(settings.SMARTRAG_WEB_SEARCH_ENABLED and kb.allow_web_search)
     data: list = []
     code = False
-    if settings.NEXUSRAG_CODE_EXECUTION_ENABLED and kb.allow_code_execution and not kb.redact_pii_at_index:
+    if settings.SMARTRAG_CODE_EXECUTION_ENABLED and kb.allow_code_execution and not kb.redact_pii_at_index:
         # Raw files are uploaded as they are, so a workspace that masks PII at
         # index time never sends them.
         data = await data_documents(db, kb.id, visible)
@@ -225,8 +225,8 @@ def build_providers(kb) -> tuple[object, object]:
         return _provider_cache[sig]
 
     return (
-        _get(orchestrator_model_for(kb), settings.NEXUSRAG_RESEARCH_EFFORT),
-        _get(settings.NEXUSRAG_RESEARCH_WORKER_MODEL, "low"),
+        _get(orchestrator_model_for(kb), settings.SMARTRAG_RESEARCH_EFFORT),
+        _get(settings.SMARTRAG_RESEARCH_WORKER_MODEL, "low"),
     )
 
 
@@ -572,7 +572,7 @@ async def run_web_task(task: ResearchTask, ctx: ResearchContext, emit: Callable[
         run = await ctx.worker.arun_server_tools(
             [{"role": "user", "content": f"Research objective (context only): {ctx.objective}\n\n"
                                          f"Your sub-question: {task.question}"}],
-            tools=[web_tool(settings.NEXUSRAG_WEB_SEARCH_MAX_USES, ctx.web_domains)],
+            tools=[web_tool(settings.SMARTRAG_WEB_SEARCH_MAX_USES, ctx.web_domains)],
             system_prompt=WEB_SYSTEM,
             max_tokens=8000,
             effort="low",
@@ -608,7 +608,7 @@ async def run_data_task(task: ResearchTask, ctx: ResearchContext, emit: Callable
 
     wanted = set(task.document_ids)
     docs = [d for d in ctx.data_docs if not wanted or d.id in wanted] or ctx.data_docs
-    limit = settings.NEXUSRAG_CODE_EXECUTION_MAX_FILE_MB * 1024 * 1024
+    limit = settings.SMARTRAG_CODE_EXECUTION_MAX_FILE_MB * 1024 * 1024
     docs = [d for d in docs if document_file(d).stat().st_size <= limit][:MAX_DATA_FILES]
     if not docs:
         raise RuntimeError("no spreadsheet small enough to analyse")
@@ -844,7 +844,7 @@ async def run_research(
     if not caps.available:
         raise ValueError(caps.reason)
     orchestrator, worker = providers or build_providers(kb)
-    redact_pii = settings.NEXUSRAG_SAFETY_REDACT_PII
+    redact_pii = settings.SMARTRAG_SAFETY_REDACT_PII
     max_tasks = DEPTH_TASKS.get(depth, DEPTH_TASKS["standard"])
     kinds = ["documents"]
     if include_web and caps.web_search:
@@ -906,7 +906,7 @@ async def run_research(
         redact_pii=redact_pii,
     )
     queue: asyncio.Queue = asyncio.Queue()
-    sem = asyncio.Semaphore(max(1, settings.NEXUSRAG_RESEARCH_MAX_PARALLEL))
+    sem = asyncio.Semaphore(max(1, settings.SMARTRAG_RESEARCH_MAX_PARALLEL))
     done_marker = object()
 
     async def _run(task: ResearchTask) -> None:
@@ -1039,11 +1039,11 @@ async def run_research(
     if succeeded:
         system = SYNTH_SYSTEM.format(
             language=plan.language,
-            charts=CHART_GUIDANCE if settings.NEXUSRAG_CHAT_CHARTS else "",
+            charts=CHART_GUIDANCE if settings.SMARTRAG_CHAT_CHARTS else "",
         ) + safety.SECURITY_PROMPT
         async for chunk in orchestrator.astream(
             [LLMMessage(role="user", content=build_synthesis_message(question, plan, plan.tasks, redact_pii))],
-            max_tokens=settings.NEXUSRAG_RESEARCH_REPORT_MAX_TOKENS,
+            max_tokens=settings.SMARTRAG_RESEARCH_REPORT_MAX_TOKENS,
             system_prompt=system,
             think=True,
         ):

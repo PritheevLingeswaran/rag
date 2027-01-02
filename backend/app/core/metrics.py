@@ -101,7 +101,7 @@ async def _read_chroma() -> None:
 
 
 def _chroma_check() -> dict:
-    return {} if settings.NEXUSRAG_VECTOR_STORE == "postgres" else {"chromadb": _read_chroma}
+    return {} if settings.SMARTRAG_VECTOR_STORE == "postgres" else {"chromadb": _read_chroma}
 
 
 async def _ping_database() -> None:
@@ -130,7 +130,7 @@ async def metrics() -> Response:
     disk = shutil.disk_usage(settings.BASE_DIR)
     DISK_FREE.set(disk.free / disk.total)
     try:
-        BACKUP_AT.set(float(Path(settings.NEXUSRAG_BACKUP_STATUS_FILE).read_text()))
+        BACKUP_AT.set(float(Path(settings.SMARTRAG_BACKUP_STATUS_FILE).read_text()))
     except (OSError, ValueError):
         BACKUP_AT.set(0)
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
@@ -139,5 +139,5 @@ async def metrics() -> Response:
 def install(app) -> None:
     logging.getLogger().addHandler(ErrorCounter())
     app.add_middleware(MetricsMiddleware)
-    if not settings.NEXUSRAG_WEB_DIR:  # else no web server keeps /metrics off the internet
+    if not settings.SMARTRAG_WEB_DIR:  # else no web server keeps /metrics off the internet
         app.include_router(router)

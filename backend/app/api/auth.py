@@ -170,10 +170,10 @@ async def auth_config(db: AsyncSession = Depends(get_db)):
     has_users = bool((await db.execute(select(func.count(User.id)))).scalar()) if required else True
     return {
         "mode": "required" if required else "none",
-        "signup": required and (settings.NEXUSRAG_ALLOW_SIGNUP or not has_users),
+        "signup": required and (settings.SMARTRAG_ALLOW_SIGNUP or not has_users),
         "first_user": required and not has_users,
-        "demo": required and settings.NEXUSRAG_DEMO,
-        "oidc": {"enabled": oidc.enabled(), "name": settings.NEXUSRAG_OIDC_DISPLAY_NAME} if required else
+        "demo": required and settings.SMARTRAG_DEMO,
+        "oidc": {"enabled": oidc.enabled(), "name": settings.SMARTRAG_OIDC_DISPLAY_NAME} if required else
                 {"enabled": False, "name": ""},
     }
 
@@ -182,13 +182,13 @@ async def auth_config(db: AsyncSession = Depends(get_db)):
 async def register(body: RegisterBody, request: Request, response: Response,
                    db: AsyncSession = Depends(get_db)):
     """Create an account. The first account is an administrator; later ones
-    need ``NEXUSRAG_ALLOW_SIGNUP`` (or an admin creates them)."""
+    need ``SMARTRAG_ALLOW_SIGNUP`` (or an admin creates them)."""
     if not A.auth_required():
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Accounts are disabled (NEXUSRAG_AUTH_MODE=none)")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Accounts are disabled (SMARTRAG_AUTH_MODE=none)")
     email = _normalize_email(body.email)
     _audit(request, actor=email)
     first = not (await db.execute(select(func.count(User.id)))).scalar()
-    if not first and not settings.NEXUSRAG_ALLOW_SIGNUP:
+    if not first and not settings.SMARTRAG_ALLOW_SIGNUP:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Sign-up is closed; ask an administrator")
     problem = A.password_problem(body.password)
     if problem:
@@ -210,7 +210,7 @@ async def register(body: RegisterBody, request: Request, response: Response,
 @router.post("/login", response_model=SessionOut)
 async def login(body: Credentials, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     if not A.auth_required():
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Accounts are disabled (NEXUSRAG_AUTH_MODE=none)")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Accounts are disabled (SMARTRAG_AUTH_MODE=none)")
     email = body.email.strip().lower()
     _audit(request, actor=email[:320])
     key = _throttle_key(request, email)
@@ -228,9 +228,9 @@ async def login(body: Credentials, request: Request, response: Response, db: Asy
 
 @router.post("/demo", response_model=SessionOut, status_code=201)
 async def demo(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
-    """A visitor's own guest account (``NEXUSRAG_DEMO``)."""
+    """A visitor's own guest account (``SMARTRAG_DEMO``)."""
     from app.services.demo import new_guest
-    if not (A.auth_required() and settings.NEXUSRAG_DEMO):
+    if not (A.auth_required() and settings.SMARTRAG_DEMO):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no demo here")
     user = await new_guest(db)
     _audit(request, actor=user.email)
@@ -328,7 +328,7 @@ async def oidc_login():
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Identity provider unavailable: {e}")
     resp = RedirectResponse(url, status_code=302)
     resp.set_cookie(oidc.STATE_COOKIE, state_cookie, max_age=oidc.STATE_TTL, httponly=True, samesite="lax",
-                    path="/api/v1/auth/oidc", secure=settings.NEXUSRAG_OIDC_REDIRECT_URI.startswith("https"))
+                    path="/api/v1/auth/oidc", secure=settings.SMARTRAG_OIDC_REDIRECT_URI.startswith("https"))
     return resp
 
 
@@ -342,7 +342,7 @@ async def oidc_callback(request: Request, code: str = "", state: str = "", error
     from app.services import oidc
     if not (A.auth_required() and oidc.enabled()):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Single sign-on is not configured")
-    front = settings.NEXUSRAG_FRONTEND_URL.rstrip("/")
+    front = settings.SMARTRAG_FRONTEND_URL.rstrip("/")
 
     def fail(msg: str):
         _audit(request, details={"error": msg}, status_override=401)
@@ -368,7 +368,7 @@ async def oidc_callback(request: Request, code: str = "", state: str = "", error
             user.oidc_subject = ident.subject
         else:
             first = not (await db.execute(select(func.count(User.id)))).scalar()
-            if not (first or settings.NEXUSRAG_OIDC_AUTO_CREATE_USERS):
+            if not (first or settings.SMARTRAG_OIDC_AUTO_CREATE_USERS):
                 return fail("No account for this e-mail; ask an administrator")
             user = User(email=ident.email, name=ident.name, auth_provider="oidc",
                         oidc_subject=ident.subject, is_admin=first, is_active=True, token_version=0)

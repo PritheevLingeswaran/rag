@@ -8,7 +8,7 @@ result. The defences here:
 
 * ``check_address``: https only, and no loopback, private, link-local or
   other non-public address, after resolving the name (an owner must not be
-  able to probe the server's own network). ``NEXUSRAG_MCP_ALLOW_PRIVATE``
+  able to probe the server's own network). ``SMARTRAG_MCP_ALLOW_PRIVATE``
   lifts this for self-hosted servers and tests.
 * ``definition_hash``: sha256 of the whole definition. The model is shown
   the reviewed definition only, and a tool whose definition changed after
@@ -19,7 +19,7 @@ result. The defences here:
   tool output (``safety.guard_tool_output``).
 
 No sampling, elicitation or roots callbacks are given to the SDK, so a
-server cannot make NexusRAG call its model or ask the user anything.
+server cannot make smart-rag call its model or ask the user anything.
 """
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ async def _resolve(host: str, port: int) -> list[str]:
 
 async def check_address(url: str, *, allow_private: bool | None = None) -> str:
     """The normalised URL, or ``AddressError`` saying why it is refused."""
-    allow = settings.NEXUSRAG_MCP_ALLOW_PRIVATE if allow_private is None else allow_private
+    allow = settings.SMARTRAG_MCP_ALLOW_PRIVATE if allow_private is None else allow_private
     url = (url or "").strip()
     if not url or len(url) > 2000 or any(c.isspace() or ord(c) < 32 for c in url):
         raise AddressError("Give the server's address, for example https://example.com/mcp")
@@ -285,8 +285,8 @@ class McpSession:
         """``(text, is_error)``; text capped at ``MAX_RESULT_CHARS``."""
         try:
             res = await asyncio.wait_for(self._client.call_tool(
-                name, args, read_timeout_seconds=timeout or settings.NEXUSRAG_MCP_TIMEOUT),
-                (timeout or settings.NEXUSRAG_MCP_TIMEOUT) + 5)
+                name, args, read_timeout_seconds=timeout or settings.SMARTRAG_MCP_TIMEOUT),
+                (timeout or settings.SMARTRAG_MCP_TIMEOUT) + 5)
         except McpError:
             raise
         except Exception as e:
@@ -320,7 +320,7 @@ def result_text(res: Any) -> tuple[str, bool]:
 
 
 def _headers(server) -> dict[str, str]:
-    headers = {"User-Agent": "NexusRAG-MCP-client"}
+    headers = {"User-Agent": "smart-rag-MCP-client"}
     if server.auth_header and server.auth_value_enc:
         from app.core.auth import decrypt_secret
         value = decrypt_secret(server.auth_value_enc)
@@ -361,7 +361,7 @@ async def connect(server, *, timeout: float | None = None) -> AsyncIterator[McpS
     from mcp.client.streamable_http import streamable_http_client
 
     url = await check_address(server.url)
-    t = timeout or settings.NEXUSRAG_MCP_TIMEOUT
+    t = timeout or settings.SMARTRAG_MCP_TIMEOUT
     statuses: list[int] = []
 
     async def _seen(response) -> None:

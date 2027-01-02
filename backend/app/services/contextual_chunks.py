@@ -15,8 +15,8 @@ prompt-cache breakpoint: the first request writes it to the cache and every
 following chunk reads it at a tenth of the input price. The first chunk is
 therefore processed alone, the rest concurrently.
 
-Off by default (``NEXUSRAG_CONTEXTUAL_CHUNKS``) since it costs one LLM call
-per chunk; ``NEXUSRAG_CONTEXTUAL_MODEL`` picks a cheaper Claude model for it.
+Off by default (``SMARTRAG_CONTEXTUAL_CHUNKS``) since it costs one LLM call
+per chunk; ``SMARTRAG_CONTEXTUAL_MODEL`` picks a cheaper Claude model for it.
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def _contextual_provider():
     from app.services.llm import get_llm_provider
 
     provider = get_llm_provider()
-    model = settings.NEXUSRAG_CONTEXTUAL_MODEL
+    model = settings.SMARTRAG_CONTEXTUAL_MODEL
     if model and getattr(provider, "name", "") == "anthropic":
         from app.services.llm.anthropic import AnthropicLLMProvider
 
@@ -78,7 +78,7 @@ async def contextualize_chunks(
         return [""] * len(chunks)
     provider = provider or _contextual_provider()
     # Long documents: each chunk gets a window around it (cached per window).
-    max_chars = max(2000, settings.NEXUSRAG_CONTEXTUAL_MAX_DOC_CHARS)
+    max_chars = max(2000, settings.SMARTRAG_CONTEXTUAL_MAX_DOC_CHARS)
     header = f"Document title: {title}\n\n" if title else ""
 
     async def one(chunk: str) -> str:
@@ -98,7 +98,7 @@ async def contextualize_chunks(
 
     # Warm the prompt cache with the first chunk, then fan out.
     results = [await one(chunks[0])]
-    sem = asyncio.Semaphore(max(1, settings.NEXUSRAG_CONTEXTUAL_CONCURRENCY))
+    sem = asyncio.Semaphore(max(1, settings.SMARTRAG_CONTEXTUAL_CONCURRENCY))
 
     async def limited(chunk: str) -> str:
         async with sem:

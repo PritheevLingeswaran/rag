@@ -4,7 +4,7 @@ Single-user mode serves the directory as static files. In multi-user mode
 every image is looked up by id, mapped to its document, and served only if
 the caller may read that document. Browsers load images with ``<img>``, which
 cannot send an Authorization header, so this route alone also accepts the
-session from the HttpOnly ``nexusrag_session`` cookie (path-scoped to here).
+session from the HttpOnly ``smartrag_session`` cookie (path-scoped to here).
 """
 from __future__ import annotations
 

@@ -370,7 +370,7 @@ async def workspace_budget(workspace_id: int, db: AsyncSession = Depends(get_db)
         "blocked": bool(st.exceeded),
         "resets_at": bg.month_end().isoformat() + "Z",
         "unpriced_requests": unpriced,
-        "thresholds": {"notice": settings.NEXUSRAG_BUDGET_NOTICE_RATIO, "warn": settings.NEXUSRAG_BUDGET_WARN_RATIO},
+        "thresholds": {"notice": settings.SMARTRAG_BUDGET_NOTICE_RATIO, "warn": settings.SMARTRAG_BUDGET_WARN_RATIO},
     }
 
 

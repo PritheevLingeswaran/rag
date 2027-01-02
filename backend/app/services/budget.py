@@ -4,13 +4,13 @@ Every chat records a ``UsageRecord`` (user, workspace, model, tokens, cost).
 Before a chat starts, the caller's month-to-date spend is compared with:
 
 - the user's limit (``users.monthly_budget_usd``, else
-  ``NEXUSRAG_DEFAULT_USER_MONTHLY_BUDGET_USD``; 0 or empty = unlimited), and
+  ``SMARTRAG_DEFAULT_USER_MONTHLY_BUDGET_USD``; 0 or empty = unlimited), and
 - the workspace's limit (``knowledge_bases.monthly_budget_usd``).
 
-From ``NEXUSRAG_BUDGET_NOTICE_RATIO`` of a limit the chat shows a notice, from
-``NEXUSRAG_BUDGET_WARN_RATIO`` a warning; at 100% it is refused with 402 before
+From ``SMARTRAG_BUDGET_NOTICE_RATIO`` of a limit the chat shows a notice, from
+``SMARTRAG_BUDGET_WARN_RATIO`` a warning; at 100% it is refused with 402 before
 any tokens are spent, unless the budget is set to warn only
-(``NEXUSRAG_BUDGET_ACTION`` for users, ``knowledge_bases.budget_action`` for
+(``SMARTRAG_BUDGET_ACTION`` for users, ``knowledge_bases.budget_action`` for
 workspaces). Work on a local model is never refused: it costs nothing.
 """
 from __future__ import annotations
@@ -68,9 +68,9 @@ def level(ratio: float) -> str | None:
     """notice / warn / exceeded, from the share of a budget used."""
     if ratio >= 1.0:
         return "exceeded"
-    if ratio >= settings.NEXUSRAG_BUDGET_WARN_RATIO:
+    if ratio >= settings.SMARTRAG_BUDGET_WARN_RATIO:
         return "warn"
-    if ratio >= settings.NEXUSRAG_BUDGET_NOTICE_RATIO:
+    if ratio >= settings.SMARTRAG_BUDGET_NOTICE_RATIO:
         return "notice"
     return None
 
@@ -110,11 +110,11 @@ class BudgetStatus:
         """Budgets past the warning share that do not refuse (a used-up
         budget set to warn included)."""
         blocking = self.exceeded
-        return [x for x in self.limits if x["ratio"] >= settings.NEXUSRAG_BUDGET_WARN_RATIO and x not in blocking]
+        return [x for x in self.limits if x["ratio"] >= settings.SMARTRAG_BUDGET_WARN_RATIO and x not in blocking]
 
     def message(self) -> str:
         parts = [f"{x['scope']} budget {x['spent_usd']:.2f}/{x['limit_usd']:.2f} USD" for x in self.limits
-                 if x["ratio"] >= settings.NEXUSRAG_BUDGET_WARN_RATIO]
+                 if x["ratio"] >= settings.SMARTRAG_BUDGET_WARN_RATIO]
         return "; ".join(parts)
 
 
@@ -136,10 +136,10 @@ async def budget_status(db: AsyncSession, principal: Principal, kb, *, research:
     if principal.is_user:
         user = await db.get(User, principal.user_id)
         limit = user.monthly_budget_usd if user and user.monthly_budget_usd is not None \
-            else settings.NEXUSRAG_DEFAULT_USER_MONTHLY_BUDGET_USD
+            else settings.SMARTRAG_DEFAULT_USER_MONTHLY_BUDGET_USD
         if limit and limit > 0:
             spent = await spend(db, user_id=principal.user_id)
-            out.limits.append(_limit("user", spent, limit, _action(settings.NEXUSRAG_BUDGET_ACTION), now))
+            out.limits.append(_limit("user", spent, limit, _action(settings.SMARTRAG_BUDGET_ACTION), now))
     if kb is not None and kb.monthly_budget_usd:
         spent = await spend(db, workspace_id=kb.id)
         out.limits.append(_limit("workspace", spent, kb.monthly_budget_usd,

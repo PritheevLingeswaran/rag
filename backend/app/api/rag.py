@@ -117,8 +117,8 @@ async def query_documents(
     rag_service = get_rag_service(db, workspace_id)
 
     # Try deep query if available
-    from app.services.nexus_rag_service import NexusRAGService
-    if isinstance(rag_service, NexusRAGService):
+    from app.services.smart_rag_service import SmartRagService
+    if isinstance(rag_service, SmartRagService):
         extra_queries = list(request.extra_queries or [])
         if request.expand_query:
             from app.services.query_rewrite import rewrite_search_queries
@@ -268,7 +268,7 @@ async def process_batch(
 ):
     """
     Queue multiple documents. The ingestion worker processes them in order
-    (NEXUSRAG_INGESTION_CONCURRENCY at a time) to avoid resource contention.
+    (SMARTRAG_INGESTION_CONCURRENCY at a time) to avoid resource contention.
     """
     from app.services.ingestion_queue import enqueue, get_active_job, upload_path, wake_workers
 
@@ -350,7 +350,7 @@ async def reindex_workspace(
     """
     Reindex ALL documents in a workspace.
     Deletes the old vector collection (handles embedding dimension changes)
-    and re-processes every document through the NexusRAG pipeline.
+    and re-processes every document through the smart-rag pipeline.
     Runs in background — returns immediately with document count.
     """
     await verify_workspace_access(workspace_id, db, principal, "editor")
@@ -461,14 +461,14 @@ async def get_workspace_rag_stats(
     )
     indexed_documents = indexed_result.scalar() or 0
 
-    # Count NexusRAG documents (parser_version = 'docling')
-    nexusrag_result = await db.execute(
+    # Count smart-rag documents (parser_version = 'docling')
+    smartrag_result = await db.execute(
         select(func.count(Document.id)).where(
             Document.workspace_id == workspace_id, in_scope,
             Document.parser_version == "docling"
         )
     )
-    nexusrag_documents = nexusrag_result.scalar() or 0
+    smartrag_documents = smartrag_result.scalar() or 0
 
     # Count total images
     image_result = await db.execute(
@@ -490,7 +490,7 @@ async def get_workspace_rag_stats(
         indexed_documents=indexed_documents,
         total_chunks=total_chunks,
         image_count=image_count,
-        nexusrag_documents=nexusrag_documents,
+        smartrag_documents=smartrag_documents,
     )
 
 
@@ -544,7 +544,7 @@ async def get_document_chunks(
 # ---------------------------------------------------------------------------
 
 async def _get_kg_service(workspace_id: int):
-    """Get KnowledgeGraphService for a knowledge base (if NexusRAG is active)."""
+    """Get KnowledgeGraphService for a knowledge base (if smart-rag is active)."""
     from app.services.knowledge_graph_service import KnowledgeGraphService
     return KnowledgeGraphService(workspace_id)
 
@@ -645,13 +645,13 @@ async def get_workspace_analytics(
     )
     indexed_documents = indexed_result.scalar() or 0
 
-    nexusrag_result = await db.execute(
+    smartrag_result = await db.execute(
         select(func.count(Document.id)).where(
             Document.workspace_id == workspace_id, in_scope,
             Document.parser_version == "docling",
         )
     )
-    nexusrag_documents = nexusrag_result.scalar() or 0
+    smartrag_documents = smartrag_result.scalar() or 0
 
     image_result = await db.execute(
         select(func.count(DocumentImage.id))
@@ -672,12 +672,12 @@ async def get_workspace_analytics(
         indexed_documents=indexed_documents,
         total_chunks=total_chunks,
         image_count=image_count,
-        nexusrag_documents=nexusrag_documents,
+        smartrag_documents=smartrag_documents,
     )
 
-    # KG analytics (optional — only if NexusRAG active)
+    # KG analytics (optional — only if smart-rag active)
     kg_analytics = None
-    if nexusrag_documents > 0 and visible is None:
+    if smartrag_documents > 0 and visible is None:
         try:
             kg = await _get_kg_service(workspace_id)
             analytics_data = await kg.get_analytics()
@@ -894,7 +894,7 @@ async def rate_source(
 
 
 # ---------------------------------------------------------------------------
-# Chat endpoint — LLM-powered document Q&A via NexusRAG
+# Chat endpoint — LLM-powered document Q&A via smart-rag
 # ---------------------------------------------------------------------------
 # SSE Streaming chat endpoint
 # ---------------------------------------------------------------------------
@@ -1052,7 +1052,7 @@ async def chat_with_documents(
     db: AsyncSession = Depends(get_db),
     principal: Principal = Depends(get_principal),
 ):
-    """Chat with documents using NexusRAG retrieval + LLM answer generation."""
+    """Chat with documents using smart-rag retrieval + LLM answer generation."""
     kb = await verify_workspace_access(workspace_id, db, principal)
     from app.services.budget import enforce_budget, record_usage
     budget = await enforce_budget(db, principal, kb)
@@ -1063,13 +1063,13 @@ async def chat_with_documents(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Deep Research is streaming-only: use /chat/{id}/stream")
     rag_service = get_rag_service(db, workspace_id)
 
-    # -- 1. Retrieve relevant chunks via NexusRAG --
+    # -- 1. Retrieve relevant chunks via smart-rag --
     chunks = []
     citations = []
     kg_summary = ""
 
-    from app.services.nexus_rag_service import NexusRAGService
-    if isinstance(rag_service, NexusRAGService):
+    from app.services.smart_rag_service import SmartRagService
+    if isinstance(rag_service, SmartRagService):
         result = await rag_service.query_deep(
             question=request.message,
             top_k=8,
@@ -1451,8 +1451,8 @@ async def debug_chat(
     citations = []
     kg_summary = ""
 
-    from app.services.nexus_rag_service import NexusRAGService
-    if isinstance(rag_service, NexusRAGService):
+    from app.services.smart_rag_service import SmartRagService
+    if isinstance(rag_service, SmartRagService):
         result = await rag_service.query_deep(
             question=request.message,
             top_k=8,

@@ -206,7 +206,7 @@ def safety_issues(text: str, where: str) -> list[Issue]:
 
 def lint(name: str, description: str, body: str, *, files: dict | None = None,
          license: str | None = None, compatibility: str | None = None) -> Lint:
-    """Check a skill against the format and NexusRAG's rules."""
+    """Check a skill against the format and smart-rag's rules."""
     out = Lint()
     err, warn = out.errors.append, out.warnings.append
     name = name or ""
@@ -322,7 +322,7 @@ def unpack(data: bytes, filename: str = "") -> Unpacked:
             dropped.append(f"{n}: outside the skill folder")
             continue
         if rel.startswith("scripts/"):
-            dropped.append(f"{rel}: NexusRAG does not run code from skills")
+            dropped.append(f"{rel}: smart-rag does not run code from skills")
             continue
         if rel.upper().startswith("LICENSE"):
             continue

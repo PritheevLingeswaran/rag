@@ -64,7 +64,7 @@ def upload_path(filename: str) -> Path:
 
 def retry_delay_seconds(attempt: int) -> int:
     """Backoff before the next attempt, after ``attempt`` attempts have failed."""
-    base = max(1, settings.NEXUSRAG_INGESTION_RETRY_BASE_SECONDS)
+    base = max(1, settings.SMARTRAG_INGESTION_RETRY_BASE_SECONDS)
     return int(min(base * (2 ** max(0, attempt - 1)), 3600))
 
 
@@ -106,7 +106,7 @@ async def enqueue(
         kind=JobKind(kind).value,
         status=JobStatus.QUEUED.value,
         attempts=0,
-        max_attempts=max_attempts or settings.NEXUSRAG_INGESTION_MAX_ATTEMPTS,
+        max_attempts=max_attempts or settings.SMARTRAG_INGESTION_MAX_ATTEMPTS,
         created_at=now,
         run_after=now,
     )
@@ -189,7 +189,7 @@ def job_to_dict(job: IngestionJob) -> dict:
 
 
 # ----------------------------------------------------------------------
-# Default processor: the real NexusRAG pipeline
+# Default processor: the real smart-rag pipeline
 # ----------------------------------------------------------------------
 
 async def process_ingestion_job(job: IngestionJob, db: AsyncSession) -> dict | None:
@@ -294,7 +294,7 @@ class IngestionWorker:
             session_factory = AsyncSessionLocal
         self._sf = session_factory
         self._processor = processor or process_ingestion_job
-        self.concurrency = max(1, concurrency or settings.NEXUSRAG_INGESTION_CONCURRENCY)
+        self.concurrency = max(1, concurrency or settings.SMARTRAG_INGESTION_CONCURRENCY)
         self.worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
         self._alive_file = alive_file  # touched while the worker runs, for Docker's health check
         self._cleanup = cleanup  # run once a minute (app/services/cleanup.py)
@@ -360,7 +360,7 @@ class IngestionWorker:
                 self._cleaning = asyncio.create_task(self._cleanup(self._sf), name="cleanup")
                 last_cleanup = time.monotonic()
             try:
-                if time.monotonic() - last_recovery > max(10, settings.NEXUSRAG_INGESTION_STALE_SECONDS / 2):
+                if time.monotonic() - last_recovery > max(10, settings.SMARTRAG_INGESTION_STALE_SECONDS / 2):
                     await self.recover_stale()
                     last_recovery = time.monotonic()
                 if len(self._running) < self.concurrency:
@@ -371,7 +371,7 @@ class IngestionWorker:
             except Exception as e:  # DB hiccup: log, back off, keep going
                 logger.error("Ingestion worker loop error: %s", e)
             try:
-                await asyncio.wait_for(self._wake.wait(), settings.NEXUSRAG_INGESTION_POLL_SECONDS)
+                await asyncio.wait_for(self._wake.wait(), settings.SMARTRAG_INGESTION_POLL_SECONDS)
             except asyncio.TimeoutError:
                 pass
 
@@ -426,7 +426,7 @@ class IngestionWorker:
             async with self._sf() as db:
                 usage = await asyncio.wait_for(
                     self._processor(job, db),
-                    settings.NEXUSRAG_INGESTION_JOB_TIMEOUT_MINUTES * 60,
+                    settings.SMARTRAG_INGESTION_JOB_TIMEOUT_MINUTES * 60,
                 )
             await self._succeed(job, usage)
             logger.info(
@@ -441,7 +441,7 @@ class IngestionWorker:
         except asyncio.TimeoutError:
             await self._fail(
                 job,
-                TimeoutError(f"timed out after {settings.NEXUSRAG_INGESTION_JOB_TIMEOUT_MINUTES} min"),
+                TimeoutError(f"timed out after {settings.SMARTRAG_INGESTION_JOB_TIMEOUT_MINUTES} min"),
                 retryable=True,
             )
         except Exception as e:
@@ -450,7 +450,7 @@ class IngestionWorker:
             heartbeat.cancel()
 
     async def _heartbeat(self, job_id: int) -> None:
-        interval = max(1, settings.NEXUSRAG_INGESTION_HEARTBEAT_SECONDS)
+        interval = max(1, settings.SMARTRAG_INGESTION_HEARTBEAT_SECONDS)
         while True:
             await asyncio.sleep(interval)
             try:
@@ -558,7 +558,7 @@ class IngestionWorker:
 
     async def recover_stale(self) -> int:
         """Requeue (or fail) running jobs whose worker stopped heart-beating."""
-        cutoff = _utcnow() - timedelta(seconds=settings.NEXUSRAG_INGESTION_STALE_SECONDS)
+        cutoff = _utcnow() - timedelta(seconds=settings.SMARTRAG_INGESTION_STALE_SECONDS)
         async with self._sf() as db:
             result = await db.execute(
                 select(IngestionJob)

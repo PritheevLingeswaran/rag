@@ -1,5 +1,5 @@
 """
-Chat Agent — Semi-Agentic SSE Streaming for NexusRAG
+Chat Agent — Semi-Agentic SSE Streaming for smart-rag
 ====================================================
 
 Provides an SSE streaming endpoint where the LLM decides whether to call
@@ -299,7 +299,7 @@ def resolve_search_mode(requested: str | None) -> str:
     read_file) or ``hybrid`` (both; the model picks per step)."""
     from app.core.config import settings
 
-    mode = (requested or settings.NEXUSRAG_SEARCH_MODE or "hybrid").strip().lower()
+    mode = (requested or settings.SMARTRAG_SEARCH_MODE or "hybrid").strip().lower()
     if mode == "auto":
         mode = "hybrid"
     return mode if mode in SEARCH_MODES else "semantic"
@@ -313,7 +313,7 @@ def tools_for_mode(mode: str) -> list[ToolSpec]:
     return list(AGENT_TOOLS)
 
 
-# Providers that get the full tool set when NEXUSRAG_AGENT_TOOLS=auto.
+# Providers that get the full tool set when SMARTRAG_AGENT_TOOLS=auto.
 _MULTI_TOOL_PROVIDERS = {"anthropic", "gemini"}
 AGENT_TOOLS = [SEARCH_DOCUMENTS_TOOL, READ_DOCUMENT_TOOL, LIST_DOCUMENTS_TOOL, CALCULATE_TOOL]
 
@@ -322,7 +322,7 @@ def agent_tool_mode(provider) -> str:
     """``"all"`` (full tool set, multi-step) or ``"search"`` (one search tool)."""
     from app.core.config import settings
 
-    mode = (settings.NEXUSRAG_AGENT_TOOLS or "auto").strip().lower()
+    mode = (settings.SMARTRAG_AGENT_TOOLS or "auto").strip().lower()
     if mode == "auto":
         return "all" if provider.name in _MULTI_TOOL_PROVIDERS else "search"
     return "all" if mode == "all" else "search"
@@ -379,7 +379,7 @@ async def sse_with_heartbeat(
 
 
 # ---------------------------------------------------------------------------
-# Tool executor — retrieval via NexusRAG
+# Tool executor — retrieval via smart-rag
 # ---------------------------------------------------------------------------
 
 async def _execute_search_documents(
@@ -399,7 +399,7 @@ async def _execute_search_documents(
         (context_text, sources, image_refs, image_parts_for_vision)
     """
     from app.services.rag_service import get_rag_service
-    from app.services.nexus_rag_service import NexusRAGService
+    from app.services.smart_rag_service import SmartRagService
     from pathlib import Path as _P
     from app.core.config import settings
 
@@ -407,7 +407,7 @@ async def _execute_search_documents(
 
     chunks = []
     citations = []
-    if isinstance(rag_service, NexusRAGService):
+    if isinstance(rag_service, SmartRagService):
         result = await rag_service.query_deep(
             question=query,
             top_k=min(top_k, 10),
@@ -816,7 +816,7 @@ async def agent_chat_stream(
     gathered: list[str] = []  # tool outputs, for the no-answer fallback
     calculations: list[str] = []  # calculate outputs ("<expr> = <value>"), for number traces
     searched: list[str] = []  # what was looked for, for the "not found" notice
-    redact_pii = settings.NEXUSRAG_SAFETY_REDACT_PII
+    redact_pii = settings.SMARTRAG_SAFETY_REDACT_PII
     safety_log: dict[str, list[str]] = {"injection_flags": [], "redactions": [], "answer": []}
     mode = resolve_search_mode(search_mode) if tool_mode == "all" else "semantic"
     agent_tools_list = tools_for_mode(mode)
@@ -968,7 +968,7 @@ async def agent_chat_stream(
     elif provider.supports_native_tools() and tool_mode == "all":
         tools = list(agent_tools_list)
         effective_system_prompt = system_prompt + (FILES_TOOL_SYSTEM if mode == "files" else AGENT_TOOL_SYSTEM)
-        if settings.NEXUSRAG_CHAT_CHARTS:
+        if settings.SMARTRAG_CHAT_CHARTS:
             from app.services.charts import CHART_GUIDANCE
             effective_system_prompt += CHART_GUIDANCE
         if skills_by_name:
@@ -1021,7 +1021,7 @@ async def agent_chat_stream(
 
     max_steps = MAX_AGENT_ITERATIONS
     if tool_mode == "all" and tools:
-        max_steps = max(2, settings.NEXUSRAG_AGENT_MAX_STEPS)
+        max_steps = max(2, settings.SMARTRAG_AGENT_MAX_STEPS)
 
     outside_dropped = False
     restarted = False  # an answer that breaks off halfway is started again once
@@ -1297,7 +1297,7 @@ async def agent_chat_stream(
             logger.warning("Answer sanitised | workspace=%s removed=%s", workspace_id, cleaned.kinds)
             safety_log["answer"].extend(cleaned.kinds)
             accumulated_text = cleaned.text
-        if settings.NEXUSRAG_CHAT_CHARTS and "```chart" in accumulated_text:
+        if settings.SMARTRAG_CHAT_CHARTS and "```chart" in accumulated_text:
             from app.services.charts import normalize_chart_blocks
             accumulated_text, _ = normalize_chart_blocks(accumulated_text)
 
@@ -1500,7 +1500,7 @@ async def chat_stream_endpoint(
     chosen_skill = None
     model_message = request.message
     from app.core.config import settings
-    if not research_mode and settings.NEXUSRAG_SKILLS:
+    if not research_mode and settings.SMARTRAG_SKILLS:
         from app.services import skills as sk
         try:
             skill_refs = await sk.usable(db, principal.user_id, workspace_id)
@@ -1521,7 +1521,7 @@ async def chat_stream_endpoint(
 
     # Outside MCP tools (F4) this user may use here
     mcp_runner = None
-    if not research_mode and settings.NEXUSRAG_MCP:
+    if not research_mode and settings.SMARTRAG_MCP:
         from app.services import mcp_agent
         try:
             refs = await mcp_agent.usable_tools(db, principal, workspace_id)
@@ -1656,7 +1656,7 @@ async def chat_stream_endpoint(
                     # in the timeline (08 §13)
                     if event_data.get("detail"):
                         event_data["detail"] = safety.redact_secrets(
-                            event_data["detail"], pii=settings.NEXUSRAG_SAFETY_REDACT_PII).text
+                            event_data["detail"], pii=settings.SMARTRAG_SAFETY_REDACT_PII).text
 
                     # When generating starts, insert sources_found first (correct order)
                     if step_name == "generating" and streaming_sources:

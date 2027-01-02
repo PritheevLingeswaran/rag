@@ -1,5 +1,5 @@
 """
-NexusRAG — standalone Knowledge Base + RAG application.
+smart-rag — standalone Knowledge Base + RAG application.
 """
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting NexusRAG API...")
+    logger.info("Starting smart-rag API...")
     import os
     auto_create = os.environ.get("AUTO_CREATE_TABLES", "true").lower() == "true"
     if auto_create:
@@ -80,7 +80,7 @@ async def lifespan(app: FastAPI):
         from sqlalchemy.ext.asyncio import AsyncSession
         from sqlalchemy import select as sa_select
         async with AsyncSession(engine) as session:
-            timeout = settings.NEXUSRAG_PROCESSING_TIMEOUT_MINUTES
+            timeout = settings.SMARTRAG_PROCESSING_TIMEOUT_MINUTES
             cutoff = datetime.utcnow() - timedelta(minutes=timeout)
             stale_statuses = [
                 DocumentStatus.PROCESSING,
@@ -111,23 +111,23 @@ async def lifespan(app: FastAPI):
         logger.info("AUTO_CREATE_TABLES=false — skipping auto-migration")
 
     from app.services import ingestion_queue
-    if settings.NEXUSRAG_INGESTION_WORKER_ENABLED:
+    if settings.SMARTRAG_INGESTION_WORKER_ENABLED:
         ingestion_queue.start_worker()
     else:
         logger.info("In-process ingestion worker disabled (run `python -m app.worker`)")
 
-    if settings.NEXUSRAG_DEMO:
+    if settings.SMARTRAG_DEMO:
         from app.core.database import AsyncSessionLocal
         from app.services.demo import ensure_sample_documents
         async with AsyncSessionLocal() as session:
             await ensure_sample_documents(session)
 
     from app.services import connectors as connector_service
-    if settings.NEXUSRAG_CONNECTOR_SCHEDULER_ENABLED:
+    if settings.SMARTRAG_CONNECTOR_SCHEDULER_ENABLED:
         connector_service.start_scheduler()
 
     from app.services import retention
-    if settings.NEXUSRAG_RETENTION_ENABLED:
+    if settings.SMARTRAG_RETENTION_ENABLED:
         retention.start()
 
     from app.services import warmup
@@ -145,7 +145,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.APP_NAME,
-    description="NexusRAG — Knowledge Base with semantic search, knowledge graph, and LLM chat",
+    description="smart-rag — Knowledge Base with semantic search, knowledge graph, and LLM chat",
     version="1.0.0",
     lifespan=lifespan,
     docs_url="/docs",
@@ -215,7 +215,7 @@ from app.api.router import api_router  # noqa: E402
 
 app.include_router(api_router, prefix="/api/v1")
 
-# Static files — document images extracted by NexusRAG (Docling)
+# Static files — document images extracted by smart-rag (Docling)
 _docling_data = Path(__file__).resolve().parent.parent / "data" / "docling"
 _docling_data.mkdir(parents=True, exist_ok=True)
 from app.core.auth import auth_required  # noqa: E402
@@ -227,9 +227,9 @@ if auth_required():
 else:
     app.mount("/static/doc-images", StaticFiles(directory=str(_docling_data)), name="static_doc_images")
 
-if settings.NEXUSRAG_WEB_DIR:
+if settings.SMARTRAG_WEB_DIR:
     from app.core import website
-    website.install(app, settings.NEXUSRAG_WEB_DIR)
+    website.install(app, settings.SMARTRAG_WEB_DIR)
 
 # Import models so SQLAlchemy registers them
 from app.models import knowledge_base, document, chat, chat_message, ingestion_job, document_chunk, connector, auth, suggestion_set  # noqa: E402, F401

@@ -10,7 +10,7 @@ from typing import Sequence, Optional, TYPE_CHECKING
 from app.core.config import settings
 
 if TYPE_CHECKING:
-    import chromadb  # installs with NEXUSRAG_VECTOR_STORE=postgres do not have it
+    import chromadb  # installs with SMARTRAG_VECTOR_STORE=postgres do not have it
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ def get_chroma_client() -> chromadb.HttpClient:
 class EmbeddingModelChanged(Exception):
     """The workspace's vectors were made by another embedding model."""
 
-    HELP = ("The search model setting (NEXUSRAG_EMBEDDING_MODEL) was changed and no longer fits this "
+    HELP = ("The search model setting (SMARTRAG_EMBEDDING_MODEL) was changed and no longer fits this "
             "workspace's search data. Nothing was deleted. Change the setting back, or rebuild the "
             "search data with: python -m app.reindex")
 
@@ -179,7 +179,7 @@ class VectorStore:
 
 def get_vector_store(workspace_id: int) -> VectorStore:
     """Factory function to create a VectorStore for a knowledge base."""
-    if settings.NEXUSRAG_VECTOR_STORE == "postgres":
+    if settings.SMARTRAG_VECTOR_STORE == "postgres":
         from app.services.pg_vector_store import PostgresVectorStore
         return PostgresVectorStore(workspace_id)
     return VectorStore(workspace_id)

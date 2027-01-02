@@ -8,8 +8,8 @@ Hybrid retrieval combining Knowledge Graph (LightRAG) + Vector Search (ChromaDB)
 Pipeline:
   1. KG query  (parallel) → entity/relationship summary
   2. For the question and each alternative phrasing (multi-query):
-       vector search (NEXUSRAG_VECTOR_PREFETCH) + BM25 lexical search
-       (NEXUSRAG_LEXICAL_PREFETCH, Postgres full-text)
+       vector search (SMARTRAG_VECTOR_PREFETCH) + BM25 lexical search
+       (SMARTRAG_LEXICAL_PREFETCH, Postgres full-text)
   3. Reciprocal-rank fusion of all ranked lists
   4. Cross-encoder rerank against the original question → top-K
   5. Merge with citations + optional image references
@@ -107,13 +107,13 @@ class DeepRetriever:
             )
 
         # Over-fetch from vector DB for reranking
-        prefetch_k = max(settings.NEXUSRAG_VECTOR_PREFETCH, top_k * 3)
+        prefetch_k = max(settings.SMARTRAG_VECTOR_PREFETCH, top_k * 3)
         vector_task = asyncio.create_task(
             asyncio.to_thread(self._vector_queries, queries, prefetch_k, where)
         )
 
         ranked_lists: list[list[EnrichedChunk]] = []
-        use_lexical = settings.NEXUSRAG_HYBRID_SEARCH and self.db is not None and mode != "vector_only"
+        use_lexical = settings.SMARTRAG_HYBRID_SEARCH and self.db is not None and mode != "vector_only"
         if use_lexical:
             try:
                 ranked_lists.extend(await self._lexical_queries(queries, where))
@@ -130,8 +130,8 @@ class DeepRetriever:
             except Exception as e:
                 logger.warning(f"KG query failed, continuing with vector only: {e}")
 
-        fused = rrf_fuse(ranked_lists, k=settings.NEXUSRAG_RRF_K)
-        candidates = fused[: max(prefetch_k, settings.NEXUSRAG_LEXICAL_PREFETCH)]
+        fused = rrf_fuse(ranked_lists, k=settings.SMARTRAG_RRF_K)
+        candidates = fused[: max(prefetch_k, settings.SMARTRAG_LEXICAL_PREFETCH)]
         raw_citations = [_citation_for(c) for c in candidates]
         if len(ranked_lists) > 1:
             logger.info(
@@ -203,7 +203,7 @@ class DeepRetriever:
         for q in queries:
             hits = await lexical_search.search(
                 self.db, self.workspace_id, q,
-                top_k=settings.NEXUSRAG_LEXICAL_PREFETCH, where=where,
+                top_k=settings.SMARTRAG_LEXICAL_PREFETCH, where=where,
             )
             lists.append([
                 _chunk_from_meta(
@@ -227,7 +227,7 @@ class DeepRetriever:
         try:
             return await asyncio.wait_for(
                 self.kg_service.get_relevant_context(question),
-                timeout=settings.NEXUSRAG_KG_QUERY_TIMEOUT,
+                timeout=settings.SMARTRAG_KG_QUERY_TIMEOUT,
             )
         except asyncio.TimeoutError:
             logger.warning("KG raw context retrieval timed out")
@@ -261,14 +261,14 @@ class DeepRetriever:
         Used to check cheaply whether a question can be found at all
         (``app.services.suggestions``)."""
         where = _merge_where(None, document_ids)
-        prefetch_k = max(settings.NEXUSRAG_VECTOR_PREFETCH, limit)
+        prefetch_k = max(settings.SMARTRAG_VECTOR_PREFETCH, limit)
         ranked_lists = await asyncio.to_thread(self._vector_queries, [question], prefetch_k, where)
-        if settings.NEXUSRAG_HYBRID_SEARCH and self.db is not None:
+        if settings.SMARTRAG_HYBRID_SEARCH and self.db is not None:
             try:
                 ranked_lists = ranked_lists + await self._lexical_queries([question], where)
             except Exception as e:
                 logger.warning(f"Lexical search failed, continuing with vector only: {e}")
-        return rrf_fuse(ranked_lists, k=settings.NEXUSRAG_RRF_K)[:limit]
+        return rrf_fuse(ranked_lists, k=settings.SMARTRAG_RRF_K)[:limit]
 
     def _rerank_chunks(
         self,
@@ -285,7 +285,7 @@ class DeepRetriever:
             return [], []
 
         # Extract texts for reranking (with the chunk's situating context, if any)
-        if not settings.NEXUSRAG_RERANKER_MODEL:  # keep the order of the combined search
+        if not settings.SMARTRAG_RERANKER_MODEL:  # keep the order of the combined search
             return chunks[:top_k], citations[:top_k]
 
         doc_texts = [f"{c.context}\n\n{c.content}" if c.context else c.content for c in chunks]
@@ -294,14 +294,14 @@ class DeepRetriever:
             query=question,
             documents=doc_texts,
             top_k=top_k,
-            min_score=settings.NEXUSRAG_MIN_RELEVANCE_SCORE,
+            min_score=settings.SMARTRAG_MIN_RELEVANCE_SCORE,
         )
 
         if not reranked:
             # Fallback: if reranker filtered everything, keep top 3 by original order
             logger.warning(
                 f"Reranker filtered all {len(chunks)} chunks below threshold "
-                f"{settings.NEXUSRAG_MIN_RELEVANCE_SCORE}, falling back to top 3"
+                f"{settings.SMARTRAG_MIN_RELEVANCE_SCORE}, falling back to top 3"
             )
             return chunks[:min(3, len(chunks))], citations[:min(3, len(citations))]
 
@@ -470,7 +470,7 @@ def _dedupe_queries(queries: list[str]) -> list[str]:
         if q and q.lower() not in seen:
             seen[q.lower()] = q
     out = list(seen.values()) or [""]
-    return out[: max(1, settings.NEXUSRAG_MAX_QUERY_VARIANTS)]
+    return out[: max(1, settings.SMARTRAG_MAX_QUERY_VARIANTS)]
 
 
 def _normalize_where(where: dict | None) -> dict:

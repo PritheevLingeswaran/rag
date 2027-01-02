@@ -1,4 +1,4 @@
-"""Public demo (``NEXUSRAG_DEMO=true``): visitors try the app without an account.
+"""Public demo (``SMARTRAG_DEMO=true``): visitors try the app without an account.
 
 Everyone who presses "Try the demo" gets an account of their own, so visitors do
 not see each other's chats. It can read the sample documents and ask questions;
@@ -60,10 +60,10 @@ async def check_question(db, user_id: int, request) -> None:
     since = datetime.utcnow() - timedelta(hours=24)
     asked = select(func.count()).select_from(ChatMessage).join(User, User.id == ChatMessage.user_id).where(
         User.auth_provider == GUEST, ChatMessage.role == "user", ChatMessage.created_at > since)
-    if (await db.execute(asked.where(User.id == user_id))).scalar_one() >= settings.NEXUSRAG_DEMO_QUESTIONS_PER_VISITOR:
+    if (await db.execute(asked.where(User.id == user_id))).scalar_one() >= settings.SMARTRAG_DEMO_QUESTIONS_PER_VISITOR:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             "You have used all demo questions for today. Thank you for trying smart-rag!")
-    if (await db.execute(asked)).scalar_one() >= settings.NEXUSRAG_DEMO_QUESTIONS_PER_DAY:
+    if (await db.execute(asked)).scalar_one() >= settings.SMARTRAG_DEMO_QUESTIONS_PER_DAY:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             "The demo has reached its limit for today. Please come back tomorrow.")
 
@@ -98,15 +98,15 @@ async def ensure_admin(db) -> int:
     become it otherwise."""
     from app.core.auth import hash_password, password_problem, verify_password
 
-    email = settings.NEXUSRAG_ADMIN_EMAIL.strip().lower() or "owner@demo.invalid"
-    password = settings.NEXUSRAG_ADMIN_PASSWORD
+    email = settings.SMARTRAG_ADMIN_EMAIL.strip().lower() or "owner@demo.invalid"
+    password = settings.SMARTRAG_ADMIN_PASSWORD
     user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
     if user is None:
         user = User(email=email, name="Administrator", auth_provider="local", is_admin=True, is_active=True,
                     token_version=0)
         db.add(user)
     if password and (problem := password_problem(password)):
-        logger.error("NEXUSRAG_ADMIN_PASSWORD is not used: %s", problem)
+        logger.error("SMARTRAG_ADMIN_PASSWORD is not used: %s", problem)
     elif password and not verify_password(password, user.password_hash):  # new, or changed in the settings
         user.password_hash = hash_password(password)
         user.token_version += 1

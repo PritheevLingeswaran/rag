@@ -1,23 +1,23 @@
 """Authentication (L5): who is calling.
 
-Credentials accepted on ``/api`` when ``NEXUSRAG_AUTH_MODE=required``:
+Credentials accepted on ``/api`` when ``SMARTRAG_AUTH_MODE=required``:
 
 - **Session JWT** (``Authorization: Bearer <jwt>``): HS256, issued by
   ``/auth/login`` or the OIDC callback; carries the user's ``token_version``
   so a password change or "sign out everywhere" revokes older sessions.
-- **Personal API token** (``Bearer nrg_...``): for the MCP server and
+- **Personal API token** (``Bearer srg_...``): for the MCP server and
   scripts; only its SHA-256 hash is stored.
-- **Service key** from ``NEXUSRAG_API_KEYS``: a deployment-level admin key.
+- **Service key** from ``SMARTRAG_API_KEYS``: a deployment-level admin key.
 
-The document-image route also accepts the session in the ``nexusrag_session``
+The document-image route also accepts the session in the ``smartrag_session``
 cookie, which is scoped to that path only, because ``<img>`` cannot send
 headers. No other route reads cookies, so state-changing requests cannot be
 forged cross-site.
 
-With ``NEXUSRAG_AUTH_MODE=none`` every request acts as a local administrator,
+With ``SMARTRAG_AUTH_MODE=none`` every request acts as a local administrator,
 which keeps the single-user setup working unchanged.
 
-Secrets are derived from ``NEXUSRAG_SECRET_KEY`` with HKDF, one key per
+Secrets are derived from ``SMARTRAG_SECRET_KEY`` with HKDF, one key per
 purpose (session signing, API-key encryption, OIDC state).
 """
 from __future__ import annotations
@@ -41,14 +41,14 @@ from app.core.deps import get_db
 
 logger = logging.getLogger(__name__)
 
-SESSION_COOKIE = "nexusrag_session"
+SESSION_COOKIE = "smartrag_session"
 IMAGE_PATH_PREFIX = "/static/doc-images"
-TOKEN_PREFIX = "nrg_"
-_ISSUER = "nexusrag"
+TOKEN_PREFIX = "srg_"
+_ISSUER = "smartrag"
 
 
 def auth_required() -> bool:
-    return (settings.NEXUSRAG_AUTH_MODE or "none").strip().lower() == "required"
+    return (settings.SMARTRAG_AUTH_MODE or "none").strip().lower() == "required"
 
 
 # ---------------------------------------------------------------------------
@@ -60,22 +60,22 @@ _ephemeral_secret: bytes | None = None
 
 def _master_secret() -> bytes:
     global _ephemeral_secret
-    raw = settings.NEXUSRAG_SECRET_KEY
+    raw = settings.SMARTRAG_SECRET_KEY
     if raw:
         return raw.encode()
     if auth_required():
-        raise RuntimeError("NEXUSRAG_SECRET_KEY must be set when NEXUSRAG_AUTH_MODE=required")
+        raise RuntimeError("SMARTRAG_SECRET_KEY must be set when SMARTRAG_AUTH_MODE=required")
     if _ephemeral_secret is None:
         # Single-user mode: nothing that outlives the process is signed, but
         # encrypted workspace API keys would not survive a restart.
-        logger.warning("NEXUSRAG_SECRET_KEY is not set; using a per-process secret")
+        logger.warning("SMARTRAG_SECRET_KEY is not set; using a per-process secret")
         _ephemeral_secret = secrets.token_bytes(32)
     return _ephemeral_secret
 
 
 def derive_key(purpose: str, length: int = 32) -> bytes:
     """HKDF-SHA256 (RFC 5869) of the master secret for one purpose."""
-    prk = hmac.new(b"nexusrag-hkdf-salt-v1", _master_secret(), hashlib.sha256).digest()
+    prk = hmac.new(b"smartrag-hkdf-salt-v1", _master_secret(), hashlib.sha256).digest()
     out, block, counter = b"", b"", 1
     while len(out) < length:
         block = hmac.new(prk, block + purpose.encode() + bytes([counter]), hashlib.sha256).digest()
@@ -89,11 +89,11 @@ def check_configuration() -> list[str]:
     if not auth_required():
         return []
     problems = []
-    if len(settings.NEXUSRAG_SECRET_KEY or "") < 32:
-        problems.append("NEXUSRAG_SECRET_KEY must be at least 32 characters")
-    if settings.NEXUSRAG_OIDC_ISSUER and not (settings.NEXUSRAG_OIDC_CLIENT_ID
-                                              and settings.NEXUSRAG_OIDC_REDIRECT_URI):
-        problems.append("OIDC needs NEXUSRAG_OIDC_CLIENT_ID and NEXUSRAG_OIDC_REDIRECT_URI")
+    if len(settings.SMARTRAG_SECRET_KEY or "") < 32:
+        problems.append("SMARTRAG_SECRET_KEY must be at least 32 characters")
+    if settings.SMARTRAG_OIDC_ISSUER and not (settings.SMARTRAG_OIDC_CLIENT_ID
+                                              and settings.SMARTRAG_OIDC_REDIRECT_URI):
+        problems.append("OIDC needs SMARTRAG_OIDC_CLIENT_ID and SMARTRAG_OIDC_REDIRECT_URI")
     return problems
 
 
@@ -144,7 +144,7 @@ def password_problem(password: str) -> str | None:
 
 def issue_session(user) -> tuple[str, int]:
     """Session JWT for ``user`` and its lifetime in seconds."""
-    ttl = max(5, settings.NEXUSRAG_SESSION_TTL_MINUTES) * 60
+    ttl = max(5, settings.SMARTRAG_SESSION_TTL_MINUTES) * 60
     now = int(time.time())
     claims = {"iss": _ISSUER, "sub": str(user.id), "email": user.email, "iat": now, "nbf": now,
               "exp": now + ttl, "jti": secrets.token_hex(8), "tv": user.token_version, "typ": "session"}
@@ -188,7 +188,7 @@ def decrypt_secret(token: str) -> str | None:
     try:
         return _fernet().decrypt(token.encode()).decode()
     except (InvalidToken, ValueError):
-        logger.error("Stored secret could not be decrypted (NEXUSRAG_SECRET_KEY changed?)")
+        logger.error("Stored secret could not be decrypted (SMARTRAG_SECRET_KEY changed?)")
         return None
 
 
@@ -256,7 +256,7 @@ async def principal_from_credential(db: AsyncSession, credential: str) -> Princi
         return Principal(user.id, user.email, bool(user.is_admin), "session", guest=user.auth_provider == "demo")
 
     from app.core.security import parse_keys
-    for key in parse_keys(settings.NEXUSRAG_API_KEYS):
+    for key in parse_keys(settings.SMARTRAG_API_KEYS):
         if hmac.compare_digest(credential.encode(), key):
             return SERVICE
     return None

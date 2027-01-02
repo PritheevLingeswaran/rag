@@ -27,8 +27,8 @@ async def get_config_status():
         "kg_embedding_provider": kg_provider,
         "kg_embedding_model": kg_model,
         "kg_embedding_dimension": settings.KG_EMBEDDING_DIMENSION,
-        "nexusrag_embedding_model": settings.NEXUSRAG_EMBEDDING_MODEL,
-        "nexusrag_reranker_model": settings.NEXUSRAG_RERANKER_MODEL,
+        "smartrag_embedding_model": settings.SMARTRAG_EMBEDDING_MODEL,
+        "smartrag_reranker_model": settings.SMARTRAG_RERANKER_MODEL,
     }
 
 

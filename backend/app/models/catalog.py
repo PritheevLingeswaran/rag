@@ -1,7 +1,7 @@
 """
 The organization's catalog.
 
-One catalog per NexusRAG install; admins review what goes in.
+One catalog per smart-rag install; admins review what goes in.
 
 * ``CatalogItem``: one entry, under a fixed name. ``published_version_id``
   is the version workspaces install; ``None`` until an admin publishes one.

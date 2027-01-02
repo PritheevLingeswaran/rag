@@ -8,7 +8,7 @@ message into a standalone query plus a few alternative phrasings (other
 wording, the document's language, key terms), which the retriever searches in
 parallel and fuses.
 
-``NEXUSRAG_QUERY_REWRITE``:
+``SMARTRAG_QUERY_REWRITE``:
   * ``auto``   — rewrite only when there is conversation history (default)
   * ``always`` — also expand first questions into alternatives
   * ``off``    — search the message as typed
@@ -60,7 +60,7 @@ async def rewrite_search_queries(
     mode: str | None = None,
 ) -> list[str]:
     """Return ``[standalone_query, *alternatives]`` (just ``[message]`` when off/failing)."""
-    mode = (mode or settings.NEXUSRAG_QUERY_REWRITE).lower()
+    mode = (mode or settings.SMARTRAG_QUERY_REWRITE).lower()
     history = history or []
     if mode == "off" or (mode == "auto" and not history):
         return [message]
@@ -69,7 +69,7 @@ async def rewrite_search_queries(
         from app.services.llm import get_llm_provider
         provider = get_llm_provider()
 
-    max_alt = max(0, settings.NEXUSRAG_MAX_QUERY_VARIANTS - 1)
+    max_alt = max(0, settings.SMARTRAG_MAX_QUERY_VARIANTS - 1)
     convo = "\n".join(
         f"{'User' if m.get('role') == 'user' else 'Assistant'}: {str(m.get('content', ''))[:600]}"
         for m in history[-6:]

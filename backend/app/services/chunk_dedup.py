@@ -151,7 +151,7 @@ def filter_noise(chunks: list[EnrichedChunk]) -> list[EnrichedChunk]:
     Preserves chunks with image_refs or table_refs regardless of text length,
     since their enriched captions carry semantic value.
     """
-    min_len = settings.NEXUSRAG_DEDUP_MIN_CHUNK_LENGTH
+    min_len = settings.SMARTRAG_DEDUP_MIN_CHUNK_LENGTH
     kept: list[EnrichedChunk] = []
     removed = 0
 
@@ -227,7 +227,7 @@ def dedup_near(
     document, so this is fast enough.
     """
     if threshold is None:
-        threshold = settings.NEXUSRAG_DEDUP_NEAR_THRESHOLD
+        threshold = settings.SMARTRAG_DEDUP_NEAR_THRESHOLD
 
     if threshold >= 1.0:
         return chunks  # disabled
@@ -276,7 +276,7 @@ def deduplicate_chunks(
             "output": total output chunks,
         }
     """
-    if not settings.NEXUSRAG_DEDUP_ENABLED:
+    if not settings.SMARTRAG_DEDUP_ENABLED:
         return chunks, {"input": len(chunks), "output": len(chunks),
                         "noise_removed": 0, "exact_removed": 0, "near_removed": 0}
 

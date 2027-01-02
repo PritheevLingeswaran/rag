@@ -64,9 +64,9 @@ class DoclingDocumentParser(BaseDocumentParser):
         from docling.datamodel.pipeline_options import PdfPipelineOptions
 
         pipeline_options = PdfPipelineOptions()
-        pipeline_options.generate_picture_images = settings.NEXUSRAG_ENABLE_IMAGE_EXTRACTION
-        pipeline_options.images_scale = settings.NEXUSRAG_DOCLING_IMAGES_SCALE
-        pipeline_options.do_formula_enrichment = settings.NEXUSRAG_ENABLE_FORMULA_ENRICHMENT
+        pipeline_options.generate_picture_images = settings.SMARTRAG_ENABLE_IMAGE_EXTRACTION
+        pipeline_options.images_scale = settings.SMARTRAG_DOCLING_IMAGES_SCALE
+        pipeline_options.do_formula_enrichment = settings.SMARTRAG_ENABLE_FORMULA_ENRICHMENT
 
         self._converter = DocumentConverter(
             format_options={
@@ -136,7 +136,7 @@ class DoclingDocumentParser(BaseDocumentParser):
 
         # Extract tables
         tables = self._extract_tables(doc, document_id)
-        if settings.NEXUSRAG_ENABLE_TABLE_CAPTIONING and tables:
+        if settings.SMARTRAG_ENABLE_TABLE_CAPTIONING and tables:
             self._caption_tables(tables)
 
         # Export to markdown
@@ -183,7 +183,7 @@ class DoclingDocumentParser(BaseDocumentParser):
         from docling_core.transforms.chunker import HybridChunker
 
         chunker = HybridChunker(
-            max_tokens=settings.NEXUSRAG_CHUNK_MAX_TOKENS,
+            max_tokens=settings.SMARTRAG_CHUNK_MAX_TOKENS,
             merge_peers=True,
         )
 
@@ -333,7 +333,7 @@ class DoclingDocumentParser(BaseDocumentParser):
         document_id: int,
     ) -> tuple[list[ExtractedImage], list[tuple[str, str]]]:
         """Extract images and build URL mapping for markdown placeholders."""
-        if not settings.NEXUSRAG_ENABLE_IMAGE_EXTRACTION:
+        if not settings.SMARTRAG_ENABLE_IMAGE_EXTRACTION:
             return [], []
 
         images_dir = self.output_dir / "images"
@@ -347,7 +347,7 @@ class DoclingDocumentParser(BaseDocumentParser):
             return [], []
 
         for pic in doc.pictures:
-            if picture_count >= settings.NEXUSRAG_MAX_IMAGES_PER_DOC:
+            if picture_count >= settings.SMARTRAG_MAX_IMAGES_PER_DOC:
                 pic_to_image_idx.append(-1)
                 continue
 
@@ -400,7 +400,7 @@ class DoclingDocumentParser(BaseDocumentParser):
 
         logger.info(f"Extracted {len(images)} images from document {document_id}")
 
-        if settings.NEXUSRAG_ENABLE_IMAGE_CAPTIONING and images:
+        if settings.SMARTRAG_ENABLE_IMAGE_CAPTIONING and images:
             self._caption_images(images)
 
         pic_url_list: list[tuple[str, str]] = []

@@ -22,7 +22,7 @@ from app.core.auth import Principal
 
 logger = logging.getLogger(__name__)
 
-CHANNEL = "nexusrag_notifications"
+CHANNEL = "smartrag_notifications"
 LEVELS = ("info", "success", "warning", "error")
 GROUP_WINDOW = timedelta(hours=1)
 LIST_MAX = 100
@@ -415,7 +415,7 @@ async def purge(db: AsyncSession, now: datetime | None = None, days: int | None 
     from app.core.config import settings
     from app.models.notification import Notification
 
-    days = settings.NEXUSRAG_NOTIFICATION_RETENTION_DAYS if days is None else days
+    days = settings.SMARTRAG_NOTIFICATION_RETENTION_DAYS if days is None else days
     if not days or days <= 0:
         return 0
     now = now or datetime.utcnow()

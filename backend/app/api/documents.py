@@ -252,13 +252,13 @@ async def get_document_markdown(
     db: AsyncSession = Depends(get_db),
     principal: Principal = Depends(get_principal),
 ):
-    """Get the full structured markdown content of a document (NexusRAG parsed)."""
+    """Get the full structured markdown content of a document (smart-rag parsed)."""
     document = await require_document(db, principal, document_id)
 
     if not document.markdown_content:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="No markdown content available. Document may not have been processed with NexusRAG."
+            detail="No markdown content available. Document may not have been processed with smart-rag."
         )
 
     markdown = document.markdown_content

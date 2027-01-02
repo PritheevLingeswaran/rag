@@ -81,11 +81,11 @@ class MarkerDocumentParser(BaseDocumentParser):
         config = {
             "output_format": "markdown",
             "paginate_output": True,
-            "disable_image_extraction": not settings.NEXUSRAG_ENABLE_IMAGE_EXTRACTION,
+            "disable_image_extraction": not settings.SMARTRAG_ENABLE_IMAGE_EXTRACTION,
         }
 
         # LLM-enhanced mode (better tables, equations, handwriting)
-        if settings.NEXUSRAG_MARKER_USE_LLM:
+        if settings.SMARTRAG_MARKER_USE_LLM:
             config["use_llm"] = True
 
         config_parser = ConfigParser(config)
@@ -98,7 +98,7 @@ class MarkerDocumentParser(BaseDocumentParser):
         )
 
         # Attach LLM service if enabled
-        if settings.NEXUSRAG_MARKER_USE_LLM:
+        if settings.SMARTRAG_MARKER_USE_LLM:
             try:
                 self._converter.llm_service = config_parser.get_llm_service()
             except Exception as e:
@@ -163,7 +163,7 @@ class MarkerDocumentParser(BaseDocumentParser):
         images = self._save_marker_images(marker_images, document_id)
 
         # Caption images with LLM vision
-        if settings.NEXUSRAG_ENABLE_IMAGE_CAPTIONING and images:
+        if settings.SMARTRAG_ENABLE_IMAGE_CAPTIONING and images:
             self._caption_images(images)
 
         # Clean Marker page number markers like "{0}", "{1}" from output
@@ -176,7 +176,7 @@ class MarkerDocumentParser(BaseDocumentParser):
         tables = self._extract_tables_from_markdown(markdown, document_id)
 
         # Caption tables
-        if settings.NEXUSRAG_ENABLE_TABLE_CAPTIONING and tables:
+        if settings.SMARTRAG_ENABLE_TABLE_CAPTIONING and tables:
             self._caption_tables(tables)
 
         # Inject table captions
@@ -211,7 +211,7 @@ class MarkerDocumentParser(BaseDocumentParser):
         document_id: int,
     ) -> list[ExtractedImage]:
         """Save Marker-extracted images (PIL) to disk and create ExtractedImage list."""
-        if not marker_images or not settings.NEXUSRAG_ENABLE_IMAGE_EXTRACTION:
+        if not marker_images or not settings.SMARTRAG_ENABLE_IMAGE_EXTRACTION:
             return []
 
         images_dir = self.output_dir / "images"
@@ -221,7 +221,7 @@ class MarkerDocumentParser(BaseDocumentParser):
         count = 0
 
         for filename, pil_image in marker_images.items():
-            if count >= settings.NEXUSRAG_MAX_IMAGES_PER_DOC:
+            if count >= settings.SMARTRAG_MAX_IMAGES_PER_DOC:
                 break
 
             try:
@@ -401,7 +401,7 @@ class MarkerDocumentParser(BaseDocumentParser):
                 # Split long sections into sub-chunks
                 sub_chunks = self._split_text_by_tokens(
                     section_text,
-                    max_tokens=settings.NEXUSRAG_CHUNK_MAX_TOKENS,
+                    max_tokens=settings.SMARTRAG_CHUNK_MAX_TOKENS,
                 )
 
                 for sub_text in sub_chunks:

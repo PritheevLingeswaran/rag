@@ -1,5 +1,5 @@
 """
-NexusRAG API router — aggregates workspace, document, and RAG endpoints.
+smart-rag API router — aggregates workspace, document, and RAG endpoints.
 
 Every router except the public part of ``/auth`` requires an authenticated
 principal (a no-op in single-user mode); per-route checks then apply
