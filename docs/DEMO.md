@@ -36,9 +36,9 @@ Use exactly `/live`. It does not touch the database, so Neon can sleep and its f
 
 - Read the sample documents, ask questions and open the sources. They cannot upload, change or delete anything.
 - Each visitor has an own guest account and does not see the others. It is deleted, with its chats, after a day.
-- 15 questions a day per visitor, 100 for all together. Change them on Render under **Environment**: `NEXUSRAG_DEMO_QUESTIONS_PER_VISITOR` and `NEXUSRAG_DEMO_QUESTIONS_PER_DAY`.
+- 15 questions a day per visitor, 100 for all together. Change them on Render under **Environment**: `SMARTRAG_DEMO_QUESTIONS_PER_VISITOR` and `SMARTRAG_DEMO_QUESTIONS_PER_DAY`.
 
-To sign in yourself, add `NEXUSRAG_ADMIN_EMAIL` and `NEXUSRAG_ADMIN_PASSWORD` (at least 10 characters, letters and digits) there and use **Owner sign-in**. Do not add private documents: free Gemini may use what it is sent to improve Google's products.
+To sign in yourself, add `SMARTRAG_ADMIN_EMAIL` and `SMARTRAG_ADMIN_PASSWORD` (at least 10 characters, letters and digits) there and use **Owner sign-in**. Do not add private documents: free Gemini may use what it is sent to improve Google's products.
 
 ## Other sample documents
 
@@ -52,7 +52,7 @@ Scanned pages, Word and PowerPoint files, the knowledge graph, and sorting the s
 
 ```bash
 docker build -f Dockerfile.light -t smart-rag-light .
-docker run --rm -p 8090:8080 -e NEXUSRAG_DEMO=true -e NEXUSRAG_SECRET_KEY=<32 or more random characters> \
+docker run --rm -p 8090:8080 -e SMARTRAG_DEMO=true -e SMARTRAG_SECRET_KEY=<32 or more random characters> \
   -e DATABASE_URL=<postgres address> -e GOOGLE_AI_API_KEY=<key> smart-rag-light
 ```
 
