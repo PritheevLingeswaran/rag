@@ -27,7 +27,7 @@
 - **Works for teams.** Login, separate workspaces, roles, spending limits and an activity log.
 - **Runs with the AI you choose.** Google Gemini, Anthropic Claude, or local models with Ollama.
 
-In a test of 62 questions, 56 were answered fully right ([details](docs/PRODUCTION.md#how-correct-are-the-answers)).
+In a test of 62 questions, 56 were answered fully right ([details](docs/PRODUCTION.md#how-correct-are-the-answers)). In a search test of 101 questions, reranking raised how often hybrid search puts the right passage first from 85% to 91%, and to 93% with a larger model ([benchmark with baseline](backend/eval/retrieval/README.md)).
 
 ## How it works
 
