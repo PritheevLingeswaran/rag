@@ -10,9 +10,9 @@ import axios from "axios";
 // Constants
 const API_BASE_URL = process.env.API_BASE_URL || "http://localhost:8080/api/v1";
 // Credential for a backend in multi-user mode: a personal API token
-// (nrg_..., created under /auth/tokens) or a service key. The token's user
+// (srg_..., created under /auth/tokens) or a service key. The token's user
 // sees only their own workspaces and documents.
-const NEXUSRAG_API_TOKEN = process.env.NEXUSRAG_API_TOKEN || "";
+const SMARTRAG_API_TOKEN = process.env.SMARTRAG_API_TOKEN || "";
 // Shared secret clients must send (Authorization: Bearer ...) when the MCP
 // server runs over HTTP; without it anyone reaching the port acts as the
 // token's user.
@@ -20,7 +20,7 @@ const MCP_HTTP_TOKEN = process.env.MCP_HTTP_TOKEN || "";
 
 const api = axios.create({
   timeout: 120_000,
-  headers: NEXUSRAG_API_TOKEN ? { Authorization: `Bearer ${NEXUSRAG_API_TOKEN}` } : {},
+  headers: SMARTRAG_API_TOKEN ? { Authorization: `Bearer ${SMARTRAG_API_TOKEN}` } : {},
 });
 
 function sameSecret(a: string, b: string): boolean {
@@ -32,7 +32,7 @@ function sameSecret(a: string, b: string): boolean {
 
 // Server Setup
 const server = new McpServer({
-  name: "nexusrag-mcp-server",
+  name: "smart-rag-mcp-server",
   version: "1.0.0",
 });
 
@@ -40,7 +40,7 @@ const server = new McpServer({
 server.registerTool(
   "get_workspace_list",
   {
-    description: "Retrieve a complete list of all active workspaces (knowledge bases) available in NexusRAG. Use this to find the correct `workspace_id` needed for querying documents or understanding the available context domains.",
+    description: "Retrieve a complete list of all active workspaces (knowledge bases) available in smart-rag. Use this to find the correct `workspace_id` needed for querying documents or understanding the available context domains.",
   },
   async () => {
     try {
@@ -252,7 +252,7 @@ async function main() {
     });
 
     app.listen(port, () => {
-      console.log(`NexusRAG MCP server running on Streamable HTTP at http://localhost:${port}/mcp`);
+      console.log(`smart-rag MCP server running on Streamable HTTP at http://localhost:${port}/mcp`);
     });
 
     // Cleanup handlers
@@ -265,7 +265,7 @@ async function main() {
   } else {
     const transport = new StdioServerTransport();
     await server.connect(transport);
-    console.error("NexusRAG MCP server running on stdio");
+    console.error("smart-rag MCP server running on stdio");
   }
 }
 
