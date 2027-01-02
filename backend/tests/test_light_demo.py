@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from app.core.config import Settings, settings
 from app.models import ChatMessage, Document, KnowledgeBase
-from app.models.auth import User
+from app.models.auth import AuditLog, User
 from app.models.document import DocumentStatus
 from app.services import demo, lexical_search
 from test_multi_user import env  # noqa: F401  (fixture)
@@ -218,8 +218,8 @@ async def test_questions_are_limited_per_visitor_and_for_all(site, monkeypatch):
 
     async def asked(user, n, when=None):
         async with site.sf() as db:
-            db.add_all([ChatMessage(workspace_id=ws, message_id=f"{user}-{i}-{when}", role="user", content="q",
-                                    user_id=user, created_at=when or datetime.utcnow()) for i in range(n)])
+            db.add_all([AuditLog(user_id=user, actor="guest", action=demo.QUESTION, method="POST", path="",
+                                 status_code=200, ts=when or datetime.utcnow()) for i in range(n)])
             await db.commit()
 
     assert (await ask(h1, "x" * 1001)).status_code == 400
@@ -231,6 +231,34 @@ async def test_questions_are_limited_per_visitor_and_for_all(site, monkeypatch):
     await asked(ids[1], 1)
     r = await ask(h3)
     assert r.status_code == 429 and "come back tomorrow" in r.json()["detail"]
+
+
+async def test_deleting_chats_gives_no_new_questions(site, monkeypatch):
+    monkeypatch.setattr(settings, "SMARTRAG_DEMO_QUESTIONS_PER_VISITOR", 2)
+    h = await site.visitor()
+    ws, me = await _workspace_of(site, h), (await site.client.get("/api/v1/auth/me", headers=h)).json()["id"]
+    question = NS(message="hello", mode="quick", history=[])
+    async with site.sf() as db:
+        for i in range(2):
+            await demo.check_question(db, me, question)
+            db.add(ChatMessage(workspace_id=ws, message_id=f"m{i}", role="user", content="hello", user_id=me))
+        await db.commit()
+    assert (await site.client.delete(f"/api/v1/rag/chat/{ws}/history", headers=h)).status_code == 200
+    r = await site.client.post(f"/api/v1/rag/chat/{ws}/stream", json={"message": "hello"}, headers=h)
+    assert r.status_code == 429
+    async with site.sf() as db:  # nor does the end of an account lower the count for all
+        await demo.purge_guests(db, datetime.utcnow() + timedelta(hours=25))
+        await db.rollback()
+        db.add(User(email="late@demo.invalid", name="Guest", auth_provider=demo.GUEST, is_admin=False, is_active=True,
+                    token_version=0, created_at=datetime.utcnow() - timedelta(hours=25)))
+        await db.commit()
+        late = (await db.execute(select(User.id).where(User.email == "late@demo.invalid"))).scalar_one()
+        await demo.check_question(db, late, question)
+        await demo.purge_guests(db)
+        await db.commit()
+        assert (await db.execute(select(func.count(AuditLog.id)).where(AuditLog.action == demo.QUESTION))).scalar() == 3
+        await demo.purge_guests(db, datetime.utcnow() + timedelta(hours=25))
+        assert (await db.execute(select(func.count(AuditLog.id)).where(AuditLog.action == demo.QUESTION))).scalar() == 0
 
 
 async def test_visitors_are_forgotten_after_a_day_and_accounts_stay(site):
@@ -253,3 +281,30 @@ async def test_a_restart_repairs_the_sample_documents_and_adds_nothing(site, tmp
         await demo.ensure_sample_documents(db)
         assert (await db.execute(select(func.count(Document.id)))).scalar() == len(demo.FILES)
     assert len(list((tmp_path / "uploads").iterdir())) == len(demo.FILES) - 1  # only what is not read yet
+
+
+async def test_chat_without_an_ai_key_says_what_is_missing(env, monkeypatch):  # noqa: F811
+    from app.services import llm
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(settings, "GOOGLE_AI_API_KEY", "")
+    monkeypatch.setattr(settings, "SMARTRAG_DEMO", True)
+    llm.get_llm_provider.cache_clear()
+    async with env.sf() as db:
+        await demo.ensure_sample_documents(db)
+    r = await env.client.post("/api/v1/auth/demo")
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    ws = (await env.client.get("/api/v1/workspaces", headers=h)).json()[0]["id"]
+    r = await env.client.post(f"/api/v1/rag/chat/{ws}/stream", json={"message": "hello"}, headers=h)
+    assert r.status_code == 503 and "GOOGLE_AI_API_KEY" in r.json()["detail"]
+
+
+def test_a_very_short_document_can_still_be_found():
+    from app.services.chunk_dedup import deduplicate_chunks
+    from app.services.models.parsed_document import EnrichedChunk
+
+    def chunks(*texts):
+        return [EnrichedChunk(content=t, chunk_index=i, source_file="a.md", document_id=1) for i, t in enumerate(texts)]
+    long = "The pump in hall three must be checked every Monday by the night shift before nine."
+    kept = lambda *t: [c.content for c in deduplicate_chunks(chunks(*t))[0]]  # noqa: E731
+    assert kept("Red widget: 23 euro", "  ") == ["Red widget: 23 euro"]
+    assert kept("Page 3", long) == [long]  # noise beside real text still goes
