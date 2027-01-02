@@ -283,7 +283,8 @@ def deduplicate_chunks(
     total_input = len(chunks)
 
     # Stage 1: Noise filter
-    after_noise = filter_noise(chunks)
+    # (a very short document is all "noise": keep it, or search never finds it)
+    after_noise = filter_noise(chunks) or [c for c in chunks if c.content.strip()]
     noise_removed = total_input - len(after_noise)
 
     # Stage 2: Exact dedup
