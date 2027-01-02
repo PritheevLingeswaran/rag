@@ -14,12 +14,12 @@ venv/
 *.egg-info/
 .DS_Store
 screenlog/
-nexusrag.db
+smartrag.db
 CLAUDE.md
 
 scripts
 .gstack/
-graft/
+/graft/
 .ruff_cache/
 # results of `python -m evalkit`
 backend/eval/runs/
