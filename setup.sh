@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================
-# NexusRAG — Local Development Setup
+# smart-rag — Local Development Setup
 # ============================================================
 set -e
 
@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR"
 
 echo "============================================"
-echo "  NexusRAG — Local Development Setup"
+echo "  smart-rag — Local Development Setup"
 echo "============================================"
 echo ""
 
@@ -101,7 +101,7 @@ if [ "$HAS_DOCKER" = true ]; then
     docker compose -f docker-compose.services.yml up -d
     echo "  Waiting for PostgreSQL to be ready..."
     for i in $(seq 1 30); do
-        if docker exec nexusrag-postgres pg_isready -U postgres &>/dev/null; then
+        if docker exec smartrag-postgres pg_isready -U postgres &>/dev/null; then
             echo "  PostgreSQL ready."
             break
         fi
