@@ -1,6 +1,6 @@
 """Many people asking at once: how long do answers take, and does the app stay responsive?
 
-    NEXUSRAG_TOKEN=nrg_... python ops/loadtest.py --workspace 2 --users 5 "Question one?" "Question two?"
+    SMARTRAG_TOKEN=srg_... python ops/loadtest.py --workspace 2 --users 5 "Question one?" "Question two?"
 
 Every user asks one question at the same moment. Needs only Python. Each question costs one AI answer.
 The token is a personal API token (Settings > Account); leave it out when login is off.
@@ -23,8 +23,8 @@ p.add_argument("--timeout", type=int, default=280)
 a = p.parse_args()
 
 HEADERS = {"Content-Type": "application/json"}
-if os.environ.get("NEXUSRAG_TOKEN"):
-    HEADERS["Authorization"] = "Bearer " + os.environ["NEXUSRAG_TOKEN"]
+if os.environ.get("SMARTRAG_TOKEN"):
+    HEADERS["Authorization"] = "Bearer " + os.environ["SMARTRAG_TOKEN"]
 
 
 def call(path, body=None):

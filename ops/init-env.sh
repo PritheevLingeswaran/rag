@@ -18,8 +18,8 @@ secret() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 # a missing newline at the end would glue two settings together
 [ -z "$(tail -c1 .env)" ] || echo >> .env
 add POSTGRES_PASSWORD "$(secret)"
-add NEXUSRAG_SECRET_KEY "$(secret)"
+add SMARTRAG_SECRET_KEY "$(secret)"
 add MCP_HTTP_TOKEN "$(secret)"
 add GRAFANA_ADMIN_PASSWORD "$(secret)"
-add NEXUSRAG_AUTH_MODE required
-echo "Keep a copy of .env in a safe place: without NEXUSRAG_SECRET_KEY, saved API keys in a backup cannot be read."
+add SMARTRAG_AUTH_MODE required
+echo "Keep a copy of .env in a safe place: without SMARTRAG_SECRET_KEY, saved API keys in a backup cannot be read."
